@@ -867,6 +867,14 @@
       </values>
     </entry>
 
+    <!-- single column: the column and its land/ocean fractions come from the atmosphere and
+         mask meshes as in a 3-D run (CMEPS "mesh" mode); no domain file is used -->
+    <entry id="PTS_DOMAINFILE">
+      <values match="first">
+        <value  compset="CAM.*%SCAM">mesh</value>
+      </values>
+    </entry>
+
     <entry id="LND_SETS_DUST_EMIS_DRV_FLDS">
       <values match="first">
 	<value compset="_CAM7.*_CLM6">FALSE</value>

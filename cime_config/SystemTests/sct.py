@@ -117,6 +117,10 @@ class SCT(SystemTestsCompareTwo):
             self._case.set_value("PTS_LAT",lat)
             self._case.set_value("PTS_LON",lon)
 
+        # The SCAM column from the atmosphere mesh, fractions as the 3-D run computes them
+        # (CMEPS mesh mode; no domain file), as config_compsets.xml sets for SCAM compsets.
+        self._case.set_value("PTS_DOMAINFILE","mesh")
+
         self._case.set_value("STOP_N",5)
         self._case.case_setup(test_mode=True, reset=True)
 
