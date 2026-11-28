@@ -153,16 +153,16 @@ fxDONOTUSEurl = https://github.com/ESMCI/cime
 [submodule "cmeps"]
 path = components/cmeps
 url = https://github.com/jtruesdal/CMEPS.git
-fxtag = cmeps1.1.58_scammesh2
+	fxtag = cmeps1.1.58_scammesh3
 fxrequired = ToplevelRequired
 fxDONOTUSEurl = https://github.com/jtruesdal/CMEPS.git
 
 [submodule "cdeps"]
 path = components/cdeps
-url = https://github.com/ESCOMP/CDEPS.git
-fxtag = cdeps1.0.101
+	url = https://github.com/jtruesdal/CDEPS.git
+	fxtag = cdeps1.0.101_scolfix
 fxrequired = ToplevelRequired
-fxDONOTUSEurl = https://github.com/ESCOMP/CDEPS.git
+	fxDONOTUSEurl = https://github.com/jtruesdal/CDEPS.git
 
 [submodule "share"]
 path = share
