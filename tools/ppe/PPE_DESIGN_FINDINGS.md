@@ -323,7 +323,7 @@ Alternatives, in order of preference for production:
    Arctic (Barrow); either as lists of columns or as lat/lon boxes, with training and validation sets drawn
    from different columns and dates.
 3. **Global CAMIOP for selected windows only, extracted and then deleted.** Branch runs for the PPE windows
-   write global files; `camiop_extract_v2.py` extracts all sites in **one pass** (whole-variable reads,
+   write global files; `camiop_extract_v3.py` extracts all sites in **one pass** (whole-variable reads,
    80–140 s per daily file on Derecho; 5 sites × 38 files in ~1 hour; 941 GB → 5 × 19.5 MB), and the global
    files are removed. Simple and already working; the cost is temporary storage and the extraction pass.
 4. **Rechunked global files** (`nccopy -k nc4 -c time/48,lev/58,ncol/512,ncol_d/512`) if global files must
@@ -352,7 +352,7 @@ The results also support **CAPT-style** experiments (short hindcasts that isolat
 | `fix_camiop_h2o_v1.sh`, `camiop_nml_diff_v1.sh` | normal FHIST external forcings for `-camiop` cases; namelist diff with and without `-camiop` |
 | `fastroot_hist_v1.sh`, `mk_fastroot.sh`, `fast_install_cdf5_v1.sh` | extend the fast input-data mirror |
 | `spinup_compare_v2.py` | day-by-day A−B comparison of two segments |
-| `camiop_extract_v2.py` | site forcing files from global CAMIOP (one pass, all sites) |
+| `camiop_extract_v3.py` | site forcing files from global CAMIOP (one pass, all sites) |
 | `ppe_noise_v4.sh` | SCAM base case and `pertlim` members, inputs copied from the forcing case and checked |
 | `scam_diffs_v3.py` | replay fidelity: TDIFF/QDIFF per day, first nonzero step, profiles |
 | `noise_floor_v1.py` | member spread of the PPE metrics, by day and level |
@@ -380,10 +380,15 @@ stays within 1.2× its plateau (the median of the last 7 days); for fields alrea
 criterion is too strict (it counts a drift from 0.002 to 0.001 as "not converged"), so the R values
 themselves are the result, and S is only a guide. At three sites the column-mean |T_A − T_B| is also given.
 
-**Single-column forcing (`camiop_extract_v2.py`, Appendix C).** For each site, the nearest column on each
+**Single-column forcing (`camiop_extract_v3.py`, Appendix C).** For each site, the nearest column on each
 horizontal dimension (`ncol`, `ncol_d`) by great-circle distance; one pass over the daily CAMIOP files, each
 variable read whole and every site's column taken from it; time concatenated; variables without a horizontal
-dimension copied (time series per step, others once).
+dimension copied (time series per step, others once). The output's time dimension has a **fixed** size (the
+total number of samples, counted first), not UNLIMITED: a record layout would interleave every
+time-dependent variable, so reading one variable's whole series (SCAM reads the time axis at startup) would
+touch the whole file, the same slow layout the fast input-data mirror removes. (Version 2, used for the
+Manus forcing in section 6, wrote an UNLIMITED time dimension; `nccopy -u` converts such files without
+changing their data.)
 
 **Replay fidelity (`scam_diffs_v3.py`, Appendix D).** SCAM's `TDIFF` and `QDIFF` (the member's T and Q
 minus the forcing column's, written every step): per step the maximum absolute value over the column, then
@@ -496,11 +501,11 @@ compare('cam.h0a', CAMV, 'ncol', 'CAM daily means')
 compare('clm2.h0a', CLMV, 'lndgrid', 'CLM daily means (land, area x landfrac weighted)')
 ```
 
-## Appendix C. Single-column forcing extraction: `camiop_extract_v2.py`
+## Appendix C. Single-column forcing extraction: `camiop_extract_v3.py`
 
 ```python
 #!/usr/bin/env python3
-"""camiop_extract_v2.py CASE OUTDIR [--sites NAME:LAT:LON,...] [--run RUNDIR]
+"""camiop_extract_v3.py CASE OUTDIR [--sites NAME:LAT:LON,...] [--run RUNDIR]
 
 Cut a PPE segment's global CAMIOP files (CASE.cam.h1i.<date>-00000.nc, one per model day) down to
 single columns, one file per site for the whole segment: OUTDIR/<CASE>.<site>.camiop.nc.
@@ -552,6 +557,13 @@ with Dataset(files[0]) as d0:
 # of a (time, lev, ncol) variable would be one small read per time and level) and every site's column
 # is taken from it
 outs = {}
+# total number of time samples, so the output's time dimension can be fixed (not UNLIMITED): a
+# record (unlimited) layout interleaves every time-dependent variable, and reading one variable's
+# whole series (SCAM reads the time axis at startup) then touches the whole file
+ntotal = 0
+for f in files:
+    with Dataset(f) as d:
+        ntotal += len(d.dimensions[tdim])
 with Dataset(files[0]) as d0:
     for name, _, _ in sites:
         out = os.path.join(a.outdir, f'{a.case}.{name}.camiop.nc')
@@ -560,7 +572,7 @@ with Dataset(files[0]) as d0:
         o.setncattr('camiop_extract', f'{name}: columns {cols[name]} (0-based) from {len(files)} daily files of {a.case}')
         for dn, dm in d0.dimensions.items():
             if dn == tdim:
-                o.createDimension(dn, None)
+                o.createDimension(dn, ntotal)
             elif dn in HDIMS:
                 o.createDimension(dn, 1)
             else:
