@@ -1,7 +1,8 @@
 # SCAM PPE tools
 
 See `PPE_GUIDE.md` for the science, the full workflow and next steps
-(draft, under review).
+(draft, under review), and `PPE_DESIGN_FINDINGS.md` for the step-0 results (spin-up, replay, noise
+floor) and the revised design.
 
 Perturbed-parameter ensemble (PPE) workflow for nudged SCAM driven by a
 CAMIOP file. One base SCAM case is built and run once with CIME; every

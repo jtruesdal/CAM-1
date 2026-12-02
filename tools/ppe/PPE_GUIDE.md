@@ -19,6 +19,10 @@ This document is written for someone joining the project who has not worked with
 - **Sections 6–9** go through each tier in detail, including work that hasn't been built yet.
 - **Sections 10–11** cover current status, bottlenecks and next steps.
 - **The appendices** list shell variables, commands, pitfalls, code references and the literature.
+- **`PPE_DESIGN_FINDINGS.md`** (next to this guide) records the step-0 experiments of November 2026 (spin-up,
+  exact replay, noise floor, nudging strength, CAMIOP output volume) and how they changed the design: a
+  continuous spun-up forcing run instead of short segments with spin-up, the historical configuration, and
+  column-only CAMIOP output. Where it and this guide disagree, the findings document is newer.
 
 Each step is marked **Done**, **In progress** or **Planned**, so it's clear what exists and what is still design.
 
