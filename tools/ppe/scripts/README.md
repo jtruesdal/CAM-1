@@ -24,6 +24,7 @@ code that produced its results. The md5 sums identify the copies that were run o
 | `noise_floor_v1.py` | member spread of the PPE metrics by day and level | E09 | `e958f57798446ab76b4f7915a9626522` |
 | `nl.landspinup.derecho.ppe` | Betacast `auto-script.sh` namelist for the ERA5 land spin-up | E10 | `acd633f2ac9b2bc5c299cf45883274bf` |
 | `ppe_land_adjust_v1.sh` | adjust the Betacast I case to our CLM configuration and compare `lnd_in` | E10 | `dd50cc490275c8b8c7ba4581ef2c3428` |
+| `ppe_land_clone_v1.sh` | `--keepexe` clone of a built land case with another start (L2 from L1); `lnd_in` compared | E10 | `53a044da934156e691a3d8d5521ac9c7` |
 | `ppe_data_setup_v1.sh` | create the PPE data tree (`PPE_DATA.md`), install the site files and frozen script copies | setup | `9be7bc13f3a17e99c2bce6ae4ab8b0b0` |
 
 Paths inside the scripts (`CAMROOT`, `CASES`, scratch, the fast mirror) are Derecho's and the user's; adapt

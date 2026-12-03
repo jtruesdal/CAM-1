@@ -127,6 +127,42 @@ of model time per segment for the land and over a month for aerosols, 84 times o
    soil moisture) keep evolving for weeks in the SCAM member's own column; windows must be long enough for
    those, or the analysis restricted to fast-responding metrics.
 
+### 4.1 Initial states for the land and the aerosols
+
+**Land.** Betacast's land spin-up (an offline CLM forced by ERA5, `PPE_RUNS.md` E10) gives an
+observed-weather land state for any date: run L1 covers 1990–2009 with monthly restarts, i.e. a land state for
+the start of every PPE window in 2002–2008. Run L2 (from 1995) measures how long the land remembers its
+initial state. The CLM configuration matches the F case's (historical CLM50 SP, `clm5_0_cam6.0`, transient
+land use). Remaining caveat: offline forcing uses observed precipitation and radiation, so once coupled the
+soil moisture adjusts toward CAM's own climate over weeks to months; the coupled A/B test at 2002-01-01
+(spun-up vs default land) will measure that.
+
+**Aerosols.** Starting from a climatologically reasonable aerosol state does not shorten their spin-up:
+MAM4 aerosols are set by the recent weather (emissions, transport and above all wet removal), so they need
+3–5 weeks under nudging (Aitken mode longer) whatever the start. A continuous run pays this once: either
+January 2002 is its aerosol spin-up, or ERA5 nudging files for the last ~6 weeks of 2001 let it start in
+mid-November 2001. Independent windows each need ~5 weeks of lead (~45 minutes of compute at ne30). An
+aerosol reanalysis (MERRA-2, CAMS) mapped onto MAM4 modes would be the aerosol counterpart of the land
+spin-up, but is research work and not planned.
+
+### 4.2 Design question: aerosols in the SCAM members
+
+Each member's aerosols are prognostic in its own column. A parameter change that alters precipitation
+(convection, cloud microphysics) also changes wet removal, so the member's aerosols drift away from the
+3-D column's over the following weeks and change its clouds through aerosol–cloud interactions. A window of
+a few weeks then mixes the parameter's **direct** effect with a **partly developed aerosol feedback** whose
+size depends on the window length. Two options:
+
+- **let the aerosols evolve**: the more complete response, but window-length dependent and slow to develop;
+- **tie the members' aerosols to the 3-D column's**: SCAM can relax chosen fields toward the forcing file
+  (`scm_relaxation`, `scm_relax_fincl`; the `scam_camfrc` defaults already list the MAM4 species, and the
+  CAMIOP files carry them). This isolates the fast physics, the PPE's main target, and removes the aerosol
+  feedback as an uncontrolled factor.
+
+To decide with numbers: repeat the noise floor (section 6.2) with relaxed aerosols, and run one
+parameter-perturbed pair with and without relaxation, comparing the size and time development of the
+response in the PPE metrics.
+
 ## 5. Fast SCAM input data, and why the design is now feasible
 
 SCAM runs are short and run on one core, so their **initialization** used to dominate their cost. Two
