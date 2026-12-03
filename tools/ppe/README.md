@@ -2,7 +2,9 @@
 
 See `PPE_GUIDE.md` for the science, the full workflow and next steps
 (draft, under review), and `PPE_DESIGN_FINDINGS.md` for the step-0 results (spin-up, replay, noise
-floor) and the revised design.
+floor) and the revised design. `PPE_RUNS.md` lists every experiment run (where, why, results, scripts) with
+a checklist for running the framework correctly; `PPE_DATA.md` gives the data layout under
+`/glade/campaign/cgd/amp/jet/ppe/`; `scripts/` holds the exact script versions the experiments used.
 
 Perturbed-parameter ensemble (PPE) workflow for nudged SCAM driven by a
 CAMIOP file. One base SCAM case is built and run once with CIME; every

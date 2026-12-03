@@ -1,0 +1,46 @@
+# PPE data layout
+
+Official location of the data the SCAM PPE framework uses and produces (Derecho, campaign storage, not
+purged):
+
+```
+/glade/campaign/cgd/amp/jet/ppe/
+  README.md                           points here
+  FHIST_DARTC6.ne30_ne30_mg17/        one directory per configuration (compset alias . grid)
+    MANIFEST.md                       every product: what, from which run (PPE_RUNS.md ID), script, commit
+    initial/
+      clm/ERA5_L1/                    monthly CLM states from the Betacast ERA5 land run (finidat)
+      cam/                            CAM states at window starts (cam.i)
+      restarts/YYYY-MM-DD/            full 3-D restart sets for branch runs
+    camiop/
+      sites/<start>_<end>/            extracted single-column forcing, <case>.<site>.camiop.nc (fixed time)
+      columns/<set>/                  column-output CAMIOP sets by regime
+    nudging/                          ERA5 nudging files we produce ourselves (e.g. late 2001)
+    analysis/<ID>/                    results of an experiment: outputs (text, small netCDF) and
+      scripts/                        a frozen copy of the scripts that produced them (with md5 sums)
+  land_spinup/                        provenance of the Betacast land runs (summaries, logs)
+  inputdata_fast -> /glade/campaign/cgd/amp/jet/inputdata_fast
+```
+
+**Configuration directories.** Every product depends on the compset and grid, so everything lives under
+`<compset alias>.<grid>`. CAM7 work will get its own, e.g. `FHISTC_LTso.<grid>/`.
+
+**What stays elsewhere**
+
+| Data | Location | Why |
+|---|---|---|
+| case directories | `/glade/campaign/cgd/amp/jet/cases/<case>` | CIME's place; names `PPE.<kind>.<details>` |
+| run directories, global CAMIOP | `/glade/derecho/scratch/jet/<case>/run` | large and temporary: extract, then delete |
+| fast input-data mirror | `/glade/campaign/cgd/amp/jet/inputdata_fast` | a full `DIN_LOC_ROOT`, shared with StormSPEED (linked here) |
+| ERA5 nudging, 2002–2008 | `/glade/campaign/cesm/stormspeed/ERA5_nudging_input_1h/2002-2008/ne30np4/L32/` | StormSPEED's set (`ERA5_x_ne30np4_L32_rgC2_WO.%y-%m-%d-%s.nc`) |
+| ERA5 land forcing (DATM, 0.5°, 1950–2024) | `/glade/campaign/cgd/amp/zarzycki/DATM_FORCING/ERA5/` | Colin Zarzycki's set, used by Betacast |
+| scripts | `tools/ppe/scripts/` on `compassdev` | one versioned source; `analysis/<ID>/scripts/` holds frozen copies |
+
+**Rules**
+
+- Every file added gets a line in the configuration's `MANIFEST.md`: path, what it is, the run it came from
+  (`PPE_RUNS.md` ID and case), the script and version that made it, and the `compassdev` commit.
+- Forcing files have fixed (not UNLIMITED) time dimensions (`nccopy -u` if needed).
+- An experiment's results go to `analysis/<ID>/`, with the scripts that produced them copied into
+  `analysis/<ID>/scripts/` from `tools/ppe/scripts/` at the time they were run.
+- Large intermediate data (global CAMIOP, full histories) do not go here.

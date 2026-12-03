@@ -346,6 +346,9 @@ The results also support **CAPT-style** experiments (short hindcasts that isolat
 
 ## 9. Tools
 
+All of these are in `scripts/` (exact versions, with md5 sums in `scripts/README.md`); `PPE_RUNS.md` says
+which experiment used which, and `PPE_DATA.md` where the data they produce are kept.
+
 | Tool | Purpose |
 |---|---|
 | `ppe_segment_v5.sh` | 3-D forcing segment (historical configuration, ERA5 nudging, CAMIOP) |

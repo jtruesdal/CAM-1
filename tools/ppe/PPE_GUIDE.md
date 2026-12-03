@@ -23,6 +23,9 @@ This document is written for someone joining the project who has not worked with
   exact replay, noise floor, nudging strength, CAMIOP output volume) and how they changed the design: a
   continuous spun-up forcing run instead of short segments with spin-up, the historical configuration, and
   column-only CAMIOP output. Where it and this guide disagree, the findings document is newer.
+- **`PPE_RUNS.md`** registers every experiment (case, purpose, settings, result, scripts) and has a
+  checklist for running the framework correctly; **`PPE_DATA.md`** gives the data layout; **`scripts/`**
+  holds the exact script versions used.
 
 Each step is marked **Done**, **In progress** or **Planned**, so it's clear what exists and what is still design.
 
