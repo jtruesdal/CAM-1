@@ -1,0 +1,22 @@
+### Betacast land spin-up for the SCAM PPE (CLM5 SP, historical configuration, ne30np4 land, ERA5 DATM)
+### version 2 (adds USER_JOB_PRIORITY).  Used with: ./auto-script.sh 0 0 <DATE> <NMONTHS> 1 -1 -1 nl.landspinup.derecho.ppe  (run through qcmd: it builds)
+CIMEROOT=/glade/campaign/cgd/amp/jet/collections/cam6_4_207_compassdev.102726
+PATHTOCASE=/glade/campaign/cgd/amp/jet/cases
+ICASENAME=PPE.land.ERA5
+PROJECT=P93300042
+MACHINE=derecho
+NNODES=2
+RESOL=ne30_ne30_mg17
+RUNQUEUE=main
+WALLCLOCK="12:00:00"
+COUPLER=nuopc
+BETACAST=/glade/u/home/jet/betacast
+BETACAST_DATM_FORCING_BASE=/glade/campaign/cgd/amp/zarzycki/DATM_FORCING/ERA5/
+### the CLM of our F case (FHIST_DARTC6): historical CLM50 SP, started from the coupled BHIST state
+USER_ICOMPSET=HIST_DATM%GSWP3v1_CLM50%SP_SICE_SOCN_MOSART_SGLC_SWAV
+USER_FINIDAT=/glade/campaign/cesm/cesmdata/inputdata/lnd/clm2/initdata_map/clmi.BHIST.2000-01-01.0.9x1.25_gx1v7_simyr2000_c200728.nc
+### premium (a queued job's priority cannot be changed on Derecho)
+USER_JOB_PRIORITY=premium
+### stop after the build: the case is adjusted (ppe_land_adjust_v1.sh) and checked before it is submitted
+BUILD_ONLY=True
+FORCE_PURGE=False

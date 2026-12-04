@@ -132,7 +132,7 @@ of model time per segment for the land and over a month for aerosols, 84 times o
 **Land.** Betacast's land spin-up (an offline CLM forced by ERA5, `PPE_RUNS.md` E10) gives an
 observed-weather land state for any date: run L1 covers 1990–2009 with monthly restarts, i.e. a land state for
 the start of every PPE window in 2002–2008. Run L2 (from 1995) measures how long the land remembers its
-initial state. The CLM configuration matches the F case's (historical CLM50 SP, `clm5_0_cam6.0`, transient
+initial state; the results are in section 4.2. The CLM configuration matches the F case's (historical CLM50 SP, `clm5_0_cam6.0`, transient
 land use). Remaining caveat: offline forcing uses observed precipitation and radiation, so once coupled the
 soil moisture adjusts toward CAM's own climate over weeks to months; the coupled A/B test at 2002-01-01
 (spun-up vs default land) will measure that.
@@ -145,7 +145,99 @@ mid-November 2001. Independent windows each need ~5 weeks of lead (~45 minutes o
 aerosol reanalysis (MERRA-2, CAMS) mapped onto MAM4 modes would be the aerosol counterpart of the land
 spin-up, but is research work and not planned.
 
-### 4.2 Design question: aerosols in the SCAM members
+### 4.2 The land spin-up experiment (E10): setup, cost, problems and results
+
+**Setup.** Two offline CLM runs with Betacast's land spin-up (`auto-script.sh`, data atmosphere forced by
+Colin Zarzycki's 0.5° ERA5 set, 1950–2024), adjusted to the CLM of our F configuration:
+
+| | L1 | L2 |
+|---|---|---|
+| case | `PPE.land.ERA5_20090101_228_01` | `PPE.land.ERA5_20030101_096_01` (`--keepexe` clone of L1) |
+| period | 1990-01-01 – 2009-01-01 (228 months) | 1995-01-01 – 2003-01-01 (96 months) |
+| initial state | `clmi.BHIST.2000-01-01.0.9x1.25…` (coupled historical run), `use_init_interp = .true.` | the same |
+| compset, grid | `HIST_DATM%GSWP3v1_CLM50%SP_SICE_SOCN_MOSART_SGLC_SWAV`, `ne30_ne30_mg17` | the same |
+| CLM settings | `clm5_0_cam6.0`, transient land use, monthly restarts, monthly history of 12 fields | the same |
+| layout, wall time | 3 nodes (DATM 1, CLM + MOSART 2), 9.8 h at premium | the same, 4.2 h |
+
+The `lnd_in` of L1 equals the F case's (E04) apart from history settings and `megan_use_gamma_sm`, a MEGAN
+biogenic-emission setting that does not feed back on the land state; L2's equals L1's.
+
+**Problems found and fixed** (each cost a failed run; see the checklist in `PPE_RUNS.md`):
+
+- **Startup in DATM took 17 minutes to over an hour.** Betacast's stream file lists every month from
+  1950. To find the files bracketing the start date, CDEPS reads time coordinates through the list, and the
+  ERA5 files are 1 GB classic netCDF with an UNLIMITED time dimension (248 three-hourly records), on campaign
+  storage. Measured on the login node: opening a file 0.15 s, **its time axis 1.1 s**, one field 0.07 s. With
+  480 files per stream before 1990, the search costs ~26 minutes for three streams. **Fix:** trim the lists
+  to the run's years (`ppe_land_streams_v1.py`): the first file then brackets the start.
+- **An hourly history tape.** Betacast writes eight forcing diagnostics every model hour (its check of the
+  forcing); with CLM's long default monthly field list this made L1 run at 2.75 model days per wall hour.
+  **Fix:** one monthly tape with the fields of the convergence analysis (`ppe_land_hist_v1.sh`).
+- **Priority.** Betacast's `USER_JOB_PRIORITY` was unset (regular); a queued job's priority cannot be
+  changed on Derecho, so jobs must be resubmitted (namelist version 2 sets premium).
+
+**Cost after the fixes.** A one-node test (`PPE.land.test1n`, all components on 128 tasks, one day):
+8.3 s per model day (28.5 simulated years per day), of which DATM 3.5 s, CLM 4.6 s, MOSART and coupler 0.4 s;
+start to finish under 2 minutes. On the 3-node layout L1 ran at ~2.6 minutes per model month (19 years in
+9.8 h). The run-time forcing reads cost ~5 s per model day, consistent with the measured 0.07 s per field.
+
+**Method.** From 1995, L1 and L2 see the same forcing, so their difference is memory of their different
+starts (L1 has 5 years of ERA5 behind it in 1995, L2 none). `land_memory_v1.py` (Appendix F) gives, per
+month and region, the RMS of L2 − L1 weighted by area × land fraction, divided by L1's spatial RMS
+variability (as in Appendix A); `land_sites_v1.py` (Appendix G) gives L2 − L1 at the nearest land column of
+each site and compares the last year's difference with the column's own monthly-anomaly variability.
+
+**Regional results** (yearly mean of the normalized L2 − L1; 1995 → 1998 → 2002, and the RMS difference in
+2002):
+
+| Field | Tropics | S mid-latitudes | N mid-latitudes | N high latitudes |
+|---|---|---|---|---|
+| latent heat | 0.18 → 0.024 → **0.010** (0.41 W/m²) | 0.24 → 0.044 → **0.022** (0.51 W/m²) | 0.20 → 0.047 → **0.030** (0.61 W/m²) | 0.47 → 0.104 → **0.070** (0.59 W/m²) |
+| sensible heat | 0.25 → 0.033 → 0.013 | 0.20 → 0.037 → 0.021 | 0.21 → 0.052 → 0.035 | 0.26 → 0.066 → 0.042 |
+| soil water, layers 1–10 | 0.19 → 0.027 → 0.012 | 0.37 → 0.055 → 0.023 | 0.39 → 0.112 → 0.073 | 0.53 → 0.167 → 0.120 |
+| soil water, layers 11+ | 0.23 → 0.058 → 0.028 | 0.34 → 0.112 → 0.049 | 0.25 → 0.130 → 0.078 | 0.18 → 0.122 → 0.088 |
+| soil temperature, layers 1–10 | 0.14 → 0.016 → 0.007 | 0.07 → 0.014 → 0.006 | 0.10 → 0.018 → 0.011 | 0.27 → 0.109 → 0.096 (0.57 K) |
+| soil temperature, layers 11+ | 0.51 → 0.124 → 0.069 | 0.18 → 0.048 → 0.028 | 0.17 → 0.054 → 0.031 | 0.22 → 0.082 → 0.061 |
+| water table | 0.30 → 0.056 → 0.014 | 0.38 → 0.130 → 0.031 | 0.19 → 0.069 → 0.068 (0.20 m) | 0.13 → 0.068 → 0.086 (0.28 m) |
+
+- In the **tropics and southern mid-latitudes** the start is forgotten within 2–4 years for everything the
+  atmosphere feels (fluxes at 1–2 % by 1998–99); only deep soil temperature remembers longer.
+- In the **northern mid- and high latitudes** deep soil water, the water table and (at high latitudes)
+  soil temperature keep a memory after 7 years, declining only ~10 % per year; latent heat still differs by
+  ~0.6 W/m² RMS. These are deep-groundwater and permafrost columns.
+- **Perennial snow** (glaciers, ice-sheet edges) does not converge at all (N high snow water 240 mm RMS,
+  flat), and **total water storage** looks converged globally (0.006) only because its spatial variability
+  is dominated by those ice columns; the RMS differences (105 mm global) are the honest numbers.
+
+**Site results** (the PPE columns, identical to the CAMIOP site columns):
+
+| 2002, L2 − L1 | SGP (column 32068) | Barrow (46132, land 0.35) | Darwin (11057, land 0.63) |
+|---|---|---|---|
+| latent / sensible heat | 0.005 / 0.021 W/m² | 0.020 / 0.032 W/m² | 0.003 / 0.016 W/m² |
+| soil water, layers 1–10 / 11+ | −9e-6 / −4e-6 | 3e-5 / −1e-6 | −6e-6 / −8e-6 |
+| soil temperature, layers 1–10 / 11+ | 0.013 / 0.112 K | 0.023 / 0.132 K | 0.009 / 0.087 K |
+| last year / column anomaly s.d. (fluxes, soil water, shallow T) | 0.00–0.01 | 0.01–0.02 | 0.00–0.01 |
+| … deep soil temperature | 0.44 | 0.32 | 0.42 |
+
+At all three sites the fluxes and soil water converge by **1997–98**, 2–3 years after L2's start; only deep
+soil temperature (layers 11+, ~1.5 m to bedrock) keeps ~0.1 K, which no longer reaches the surface fluxes.
+(Barrow's deep soil water ratio of 1.98 is a constant 1e-6 difference in permanently frozen layers with
+almost no variability; there is no water table in the permafrost.)
+
+**Conclusions for the design.**
+
+- **L1's land states are good enough for the PPE sites**: with 12 years of ERA5 forcing by 2002 (5 more
+  than L2, which had already forgotten its start at these columns), they carry no memory of the initial
+  file that the atmosphere would feel.
+- For **other columns** (regime sets), the northern deep-groundwater and permafrost regions keep memory for
+  more than 7 years; check the chosen columns with `land_sites_v1.py` before using L1's states there, and if
+  needed start a longer run (the forcing goes back to 1950; ~2.6 minutes per model month on 3 nodes).
+- L1's restarts for 2001-11-01 – 2009-01-01 (87 files, ~1 GB each, ~89 GB) are kept in the data tree
+  (`initial/clm/ERA5_L1/`); the remaining restarts and the run directories stay on scratch.
+- Remaining check: the coupled A/B test at 2002-01-01 (spun-up vs default land, both nudged), which also
+  measures the adjustment of the offline land state to CAM's own precipitation.
+
+### 4.3 Design question: aerosols in the SCAM members
 
 Each member's aerosols are prognostic in its own column. A parameter change that alters precipitation
 (convection, cloud microphysics) also changes wet removal, so the member's aerosols drift away from the
@@ -440,6 +532,13 @@ deviation across the n members, s(d). Summary over days 2…N (day 1 excluded as
 the mean spread s̄ = mean_d s(d), the base case's day-to-day variability σ = std_d(X_base(d)), and the ratio
 s̄/σ. For profiles the same at each level. s(d) is the noise floor of a single member's daily mean; σ is the
 size of the day-to-day changes the PPE metrics are meant to capture.
+
+**Land memory (`land_memory_v1.py`, Appendix F; `land_sites_v1.py`, Appendix G).** Two offline land runs
+that differ only in their start see the same forcing over their common months, so L2 − L1 is memory of the
+start. Regional: R = RMS_w(L2 − L1) / RMS_w(L1 − mean_w(L1)) per month, weights area × land fraction,
+regions by latitude band; layer means for soil water (levsoi) and temperature (levgrnd), layers 1–10 and
+11+. Sites: the nearest land column (great-circle, land fraction > 0), yearly means of L2 − L1, and the
+last year's |L2 − L1| divided by the standard deviation of L1's monthly anomalies (seasonal cycle removed).
 
 ## Appendix B. Spin-up comparison: `spinup_compare_v2.py`
 
@@ -790,4 +889,194 @@ for k in range(0, nl, max(1, nl // 16)):
         row.append(f'{X.std(axis=0, ddof=1).mean():10.3g} ({X[0].std(ddof=1):9.3g})')
     lab = f'{lev[k]:7.1f}' if lev is not None else f'{k:7d}'
     print(f'   {lab}' + ''.join(f'{r:>24s}' for r in row))
+```
+
+## Appendix F. Land memory by region: `land_memory_v1.py`
+
+```python
+#!/usr/bin/env python3
+"""land_memory_v1.py L1 L2 [--scratch DIR]
+
+Land memory of the initial state, from two offline land runs that differ only in their start (L2 starts
+later): over their common months both see the same ERA5 forcing, so their difference is memory of their
+different initial states.  From the monthly history (clm2.h0*) of both runs, per common month and region:
+
+    D = RMS_w(L2 - L1),  V = RMS_w(L1 - mean_w(L1)),  R = D / V      (w = area x landfrac)
+
+for total water storage, shallow and deep soil water and temperature, water table, snow and the surface
+fluxes.  Printed as yearly means of R (and the RMS difference D in the field's units for the last year),
+then, for each field and region, the last year in which R exceeded 0.05 (memory still noticeable).
+Regions: global land, tropics (|lat| < 23.5), northern and southern mid-latitudes (23.5-60), high northern
+latitudes (> 60).
+"""
+import argparse, glob, os, re, sys
+import numpy as np
+from netCDF4 import Dataset
+
+ap = argparse.ArgumentParser()
+ap.add_argument('l1'); ap.add_argument('l2')
+ap.add_argument('--scratch', default='/glade/derecho/scratch/jet')
+a = ap.parse_args()
+
+def files(case):
+    fs = sorted(glob.glob(f'{a.scratch}/{case}/run/{case}.clm2.h0*.nc'))
+    out = {}
+    for f in fs:
+        m = re.search(r'\.(\d{4}-\d{2})(-\d{5})?\.nc$', f)
+        if m:
+            out[m.group(1)] = f
+    return out
+
+f1, f2 = files(a.l1), files(a.l2)
+months = sorted(set(f1) & set(f2))
+if not months:
+    sys.exit('no common months')
+print(f'== land memory: {a.l2} - {a.l1}, {len(months)} common months {months[0]} .. {months[-1]}')
+
+with Dataset(f1[months[0]]) as d:
+    lat = np.asarray(d['lat'][:]).ravel()
+    w = np.asarray(d['area'][:], dtype=float).ravel() * np.asarray(d['landfrac'][:], dtype=float).ravel()
+    w = np.where(np.isfinite(w), w, 0.0)
+    nsoi = len(d.dimensions['levsoi']) if 'levsoi' in d.dimensions else None
+    ngrnd = len(d.dimensions['levgrnd']) if 'levgrnd' in d.dimensions else None
+REG = {'global': np.ones_like(lat, bool), 'tropics': np.abs(lat) < 23.5,
+       'N midlat': (lat >= 23.5) & (lat < 60), 'S midlat': (lat <= -23.5) & (lat > -60), 'N high': lat >= 60}
+
+# derived fields: (name, variable, level slice or None, units)
+FIELDS = [('TWS', 'TWS', None, 'mm'), ('H2OSOI 0-10', 'H2OSOI', (0, 10), 'mm3/mm3'),
+          ('H2OSOI 10+', 'H2OSOI', (10, nsoi), 'mm3/mm3'), ('TSOI 0-10', 'TSOI', (0, 10), 'K'),
+          ('TSOI 10+', 'TSOI', (10, ngrnd), 'K'), ('ZWT', 'ZWT', None, 'm'), ('H2OSNO', 'H2OSNO', None, 'mm'),
+          ('EFLX_LH_TOT', 'EFLX_LH_TOT', None, 'W/m2'), ('FSH', 'FSH', None, 'W/m2')]
+
+def get(d, var, sl):
+    if var not in d.variables:
+        return None
+    x = np.asarray(d[var][:], dtype=float)
+    x = np.where(np.abs(x) > 1e30, np.nan, x)
+    x = x[0] if x.shape[0] == 1 else x                 # drop time
+    if sl is not None:
+        x = np.nanmean(x[sl[0]:sl[1]], axis=0)         # mean over the layers
+    return x.ravel()
+
+R = {(n, r): [] for n, _, _, _ in FIELDS for r in REG}
+D = {(n, r): [] for n, _, _, _ in FIELDS for r in REG}
+for mth in months:
+    with Dataset(f1[mth]) as d1, Dataset(f2[mth]) as d2:
+        for n, var, sl, _ in FIELDS:
+            x1, x2 = get(d1, var, sl), get(d2, var, sl)
+            for r, m in REG.items():
+                if x1 is None:
+                    R[n, r].append(np.nan); D[n, r].append(np.nan); continue
+                ok = m & np.isfinite(x1) & np.isfinite(x2) & (w > 0)
+                ww = w[ok]
+                dd = np.sqrt(np.sum(ww * (x2[ok] - x1[ok]) ** 2) / ww.sum())
+                mu = np.sum(ww * x1[ok]) / ww.sum()
+                vv = np.sqrt(np.sum(ww * (x1[ok] - mu) ** 2) / ww.sum())
+                D[n, r].append(dd); R[n, r].append(dd / vv if vv > 0 else np.nan)
+
+years = sorted(set(m[:4] for m in months))
+for r in REG:
+    print(f'\n-- {r}: yearly mean of R = RMS(L2-L1)/spatial RMS(L1); last column: RMS(L2-L1) in the last year')
+    print('   field        ' + ''.join(f'{y:>7s}' for y in years) + '   last-yr RMS diff')
+    for n, _, _, u in FIELDS:
+        rr = np.array(R[n, r]); dd = np.array(D[n, r])
+        if np.all(np.isnan(rr)):
+            continue
+        ym = [np.nanmean(rr[[i for i, m in enumerate(months) if m.startswith(y)]]) for y in years]
+        last = np.nanmean(dd[[i for i, m in enumerate(months) if m.startswith(years[-1])]])
+        print(f'   {n:12s} ' + ''.join(f'{v:7.3f}' for v in ym) + f'   {last:10.3g} {u}')
+
+print('\n-- last year with yearly-mean R > 0.05 (memory of the start still noticeable)')
+print('   field        ' + ''.join(f'{r:>10s}' for r in REG))
+for n, _, _, _ in FIELDS:
+    row = []
+    for r in REG:
+        rr = np.array(R[n, r])
+        ym = {y: np.nanmean(rr[[i for i, m in enumerate(months) if m.startswith(y)]]) for y in years}
+        above = [y for y in years if ym[y] > 0.05]
+        row.append(above[-1] if above else 'none')
+    print(f'   {n:12s} ' + ''.join(f'{v:>10s}' for v in row))
+```
+
+## Appendix G. Land memory at the sites: `land_sites_v1.py`
+
+```python
+#!/usr/bin/env python3
+"""land_sites_v1.py L1 L2 [--sites NAME:LAT:LON,...] [--scratch DIR]
+
+Land memory at single columns: for each site, the nearest land column (great-circle distance, land
+fraction > 0) of the CLM history, and per year of the runs' common period the yearly mean of L2 - L1
+(same ERA5 forcing, different starts) for the surface fluxes, soil water and temperature (layers 1-10 and
+11+), the water table and snow.  The last line per site compares the last year's |L2 - L1| with the
+column's own variability: the standard deviation of L1's monthly anomalies (seasonal cycle removed) over
+the common period.  A ratio well below 1 means the start no longer matters at that column.
+Default sites: SGP, Barrow, Darwin.
+"""
+import argparse, glob, re, sys
+import numpy as np
+from netCDF4 import Dataset
+
+ap = argparse.ArgumentParser()
+ap.add_argument('l1'); ap.add_argument('l2')
+ap.add_argument('--sites', default='sgp:36.605:262.515,barrow:71.323:203.389,darwin:-12.425:130.892')
+ap.add_argument('--scratch', default='/glade/derecho/scratch/jet')
+a = ap.parse_args()
+
+def files(case):
+    out = {}
+    for f in sorted(glob.glob(f'{a.scratch}/{case}/run/{case}.clm2.h0*.nc')):
+        m = re.search(r'\.(\d{4}-\d{2})(-\d{5})?\.nc$', f)
+        if m:
+            out[m.group(1)] = f
+    return out
+
+f1, f2 = files(a.l1), files(a.l2)
+months = sorted(set(f1) & set(f2))
+if not months:
+    sys.exit('no common months')
+with Dataset(f1[months[0]]) as d:
+    lat = np.asarray(d['lat'][:], dtype=float).ravel()
+    lon = np.asarray(d['lon'][:], dtype=float).ravel()
+    lf = np.asarray(d['landfrac'][:], dtype=float).ravel()
+    nsoi = len(d.dimensions['levsoi']); ngrnd = len(d.dimensions['levgrnd'])
+
+FIELDS = [('LH', 'EFLX_LH_TOT', None, 'W/m2'), ('SH', 'FSH', None, 'W/m2'),
+          ('SW 0-10', 'H2OSOI', (0, 10), 'm3/m3'), ('SW 10+', 'H2OSOI', (10, nsoi), 'm3/m3'),
+          ('T 0-10', 'TSOI', (0, 10), 'K'), ('T 10+', 'TSOI', (10, ngrnd), 'K'),
+          ('ZWT', 'ZWT', None, 'm'), ('SNO', 'H2OSNO', None, 'mm')]
+
+def colval(d, var, sl, i):
+    x = np.asarray(d[var][:], dtype=float)
+    x = x[0] if x.shape[0] == 1 else x
+    x = x[..., i] if sl is None else x[sl[0]:sl[1], i]
+    x = np.where(np.abs(x) > 1e30, np.nan, x)
+    return float(np.nanmean(x)) if np.ndim(x) else float(x)
+
+d2r = np.pi / 180
+for s in a.sites.split(','):
+    name, slat, slon = s.split(':'); slat, slon = float(slat), float(slon) % 360
+    c = np.sin(lat * d2r) * np.sin(slat * d2r) + np.cos(lat * d2r) * np.cos(slat * d2r) * np.cos((lon - slon) * d2r)
+    c = np.where(lf > 0, c, -2)
+    i = int(np.argmax(c)); dist = np.arccos(min(1, c[i])) * 6371
+    v1 = {n: [] for n, *_ in FIELDS}; v2 = {n: [] for n, *_ in FIELDS}
+    for m in months:
+        with Dataset(f1[m]) as d1, Dataset(f2[m]) as dd2:
+            for n, var, sl, _ in FIELDS:
+                v1[n].append(colval(d1, var, sl, i)); v2[n].append(colval(dd2, var, sl, i))
+    print(f'\n== {name}: column {i} at {lat[i]:.3f} {lon[i]:.3f} ({dist:.0f} km), land fraction {lf[i]:.2f}')
+    print('   year  ' + ''.join(f'{n:>11s}' for n, *_ in FIELDS) + '     (yearly mean L2 - L1)')
+    years = sorted(set(m[:4] for m in months))
+    for y in years:
+        k = [j for j, m in enumerate(months) if m.startswith(y)]
+        print(f'   {y}  ' + ''.join(f'{np.nanmean(np.array(v2[n])[k] - np.array(v1[n])[k]):11.3g}' for n, *_ in FIELDS))
+    k = [j for j, m in enumerate(months) if m.startswith(years[-1])]
+    row = []
+    for n, *_ in FIELDS:
+        x = np.array(v1[n]); mon = np.array([int(m[5:]) for m in months])
+        anom = x - np.array([np.nanmean(x[mon == mm]) for mm in mon])
+        sd = np.nanstd(anom)
+        dl = np.nanmean(np.abs(np.array(v2[n])[k] - x[k]))
+        row.append(dl / sd if sd > 0 else np.nan)
+    print('   last/sd ' + ''.join(f'{r:11.2f}' for r in row) + '     |L2-L1| last year / sd of L1 monthly anomalies')
+    print('   units   ' + ''.join(f'{u:>11s}' for *_, u in FIELDS))
 ```

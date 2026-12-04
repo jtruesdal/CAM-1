@@ -25,6 +25,15 @@ code that produced its results. The md5 sums identify the copies that were run o
 | `nl.landspinup.derecho.ppe` | Betacast `auto-script.sh` namelist for the ERA5 land spin-up | E10 | `acd633f2ac9b2bc5c299cf45883274bf` |
 | `ppe_land_adjust_v1.sh` | adjust the Betacast I case to our CLM configuration and compare `lnd_in` | E10 | `dd50cc490275c8b8c7ba4581ef2c3428` |
 | `ppe_land_clone_v1.sh` | `--keepexe` clone of a built land case with another start (L2 from L1); `lnd_in` compared | E10 | `53a044da934156e691a3d8d5521ac9c7` |
+| `nl.landspinup.derecho.ppe.v2` | version 2 of the Betacast namelist: `USER_JOB_PRIORITY=premium` | next land runs | `fd3f4a69bb91bf990e4f39970f3eaa70` |
+| `ppe_land_streams_v1.py` | trim a land case's DATM stream file lists to the run's years | E10 | `49245a172a1b148e6794c54ecd8a8dbb` |
+| `ppe_land_hist_v1.sh` | one monthly history tape with the convergence-analysis fields, no hourly tape | E10 | `a9cfacf67f3367880672ec8dfe811268` |
+| `ppe_land_iotest_v1.sh` | short `--keepexe` clone of a land case for forcing-I/O tests | E11 | `b7b9ccd6e047c5aa25dda2c903221edc` |
+| `ppe_land_testcase_v1.sh` | 1-node debugging copy of a land case (as run: `develop`, fixed by hand to `main`) | E11 | `ed36935653a94eab91fbc5532a468b26` |
+| `ppe_land_testcase_v2.sh` | the same in `main` (CIME allows ≤ 63 tasks in `develop`) | use this | `085686ff1fa38185d3eb473536d728d8` |
+| `land_memory_v1.py` | land memory by region: normalized L2 − L1 by year | E10 | `aab81b74c12d24bc527016f70253640f` |
+| `land_sites_v1.py` | land memory at the site columns, against their anomaly variability | E10 | `13aa94a77728eb83a20761bec25c610d` |
+| `ppe_land_install_v1.sh` | install L1's restarts and the E10 analysis outputs in the data tree | E10 | `3d118e860ad2fd99ee0d76942b4f8390` |
 | `ppe_data_setup_v1.sh` | create the PPE data tree (`PPE_DATA.md`), install the site files and frozen script copies | setup | `9be7bc13f3a17e99c2bce6ae4ab8b0b0` |
 
 Paths inside the scripts (`CAMROOT`, `CASES`, scratch, the fast mirror) are Derecho's and the user's; adapt

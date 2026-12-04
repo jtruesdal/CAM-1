@@ -9,7 +9,8 @@ purged):
   FHIST_DARTC6.ne30_ne30_mg17/        one directory per configuration (compset alias . grid)
     MANIFEST.md                       every product: what, from which run (PPE_RUNS.md ID), script, commit
     initial/
-      clm/ERA5_L1/                    monthly CLM states from the Betacast ERA5 land run (finidat)
+      clm/ERA5_L1/                    CLM states from the Betacast ERA5 land run L1 (finidat), 1st of each
+                                      month 2001-11 – 2009-01: 87 files, ~1 GB each, ~89 GB
       cam/                            CAM states at window starts (cam.i)
       restarts/YYYY-MM-DD/            full 3-D restart sets for branch runs
     camiop/

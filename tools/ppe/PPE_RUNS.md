@@ -22,7 +22,8 @@ Code: `compassdev` (`jtruesdal/CAM-1`) at the commit given; ne30np4 = `ne30_ne30
 | E07 | `PPE.nf.t1`, `PPE.nf.t2` | isolate the replay difference | 1-day clones of E06: t1 global daily file, t2 extracted file; `BFBFLAG=TRUE` | t1 stops at day end (a daily file lacks the next 00Z sample); `BFBFLAG` no effect; t2 exact once `Model_Times_Per_Day` set | `nf_trial_v1.sh`, `scam_diffs_v3.py` | §6.1 | done; delete |
 | E08 | `SCT_D_Ln9…FHIST_DARTC6…scm_prep_ERAnudge_hist_manus.hist1`, `SCT_Ln9…_opt.hist2` | does SCAM replay the 3-D column in the historical configuration? | local testmods (Manus, ERA5 nudging, `hist_cam6`, normal `ext_frc_specifier`); debug and optimized | both exact (`TDIFF` = `QDIFF` = 0) | `make_hist_testmod_v1.sh`, `make_hist_opt_testmod_v1.sh` | §6.1 | done |
 | E09 | `PPE.nf.manus.p01`–`p07` | noise floor | `--keepexe` clones of E06, `pertlim` ±5e-15 … 3e-14 | saturates within ~1 day; daily-mean spread/variability: PRECT 0.005, LHFLX 0.004, CLDTOT 0.03, FLNT 0.045, FSNT 0.215; Nudge_T 0.001–0.046 K/d | `ppe_noise_v4.sh` (`member`), `scam_diffs_v3.py`, `noise_floor_v1.py` | §6.2, §6.3 | keep |
-| E10 | `PPE.land.ERA5_20090101_228_01` (L1, job 8383244), `PPE.land.ERA5_20030101_096_01` (L2, job 8383298) | observed-weather land states for 2002–2008 (Betacast) | offline `HIST_DATM%GSWP3v1_CLM50%SP…` with ERA5 DATM (0.5°), ne30np4, from `clmi.BHIST.2000-01-01` (`init_interp`), `clm5_0_cam6.0`, transient land use, monthly restarts, 1990-01-01 – 2009-01-01; `lnd_in` identical to E04's apart from history (`hist_fincl2`, daily forcing diagnostics) and **one emission setting: `megan_use_gamma_sm = .false.`** (the I compset runs CLM's MEGAN biogenic-VOC emissions, which our F case builds without, `-no-megan`; the emissions only go to the atmosphere for chemistry and do not feed back on the land state with satellite phenology, so the restarts are unaffected) | in progress | `nl.landspinup.derecho.ppe`, `ppe_land_adjust_v1.sh` (Betacast `0264e0c`, `auto-script.sh 0 0 20090101 228 1 -1 -1`); L2 = `ppe_land_clone_v1.sh` (`--keepexe` clone of L1, 1995-01-01 + 96 months, `lnd_in` identical); both premium (`JOB_PRIORITY`; Betacast's `USER_JOB_PRIORITY` was unset, and a queued job's priority cannot be changed) | §4.1 | running |
+| E10 | `PPE.land.ERA5_20090101_228_01` (L1, job 8385914), `PPE.land.ERA5_20030101_096_01` (L2, 8385915) | observed-weather land states for 2002–2008; land memory | Betacast ERA5 land spin-up adjusted to the F case's CLM; L1 1990–2009, L2 1995–2003; trimmed stream lists, monthly history; 3 nodes, premium | L1 9.8 h, L2 4.2 h; at SGP, Barrow, Darwin fluxes and soil water forget the start in 2–3 years, so L1's states are good for the PPE sites; N mid/high-latitude deep soil water and permafrost keep memory > 7 years | `nl.landspinup.derecho.ppe`, `ppe_land_adjust_v1.sh`, `ppe_land_clone_v1.sh`, `ppe_land_streams_v1.py`, `ppe_land_hist_v1.sh`, `land_memory_v1.py`, `land_sites_v1.py`, `ppe_land_install_v1.sh` | §4.2 | done; L1 restarts 2001-11 – 2009-01 → `ppe/…/initial/clm/ERA5_L1` |
+| E11 | `PPE.land.iot1`, `PPE.land.test1n` (first L1/L2 submissions 8383244, 8383298 stopped) | why the first land runs stalled | 2-day and 1-day clones of L1 | DATM file search through the 1950–2024 lists (time axis 1.1 s per file), plus an hourly history tape; after the fixes 28.5 simulated years/day on 1 node | `ppe_land_iotest_v1.sh`, `ppe_land_testcase_v1.sh` | §4.2 | done; delete |
 
 ## Running the framework correctly: checklist
 
@@ -67,7 +68,16 @@ Each item cost us a failed or wrong run once.
   `scripts/ppe_land_adjust_v1.sh` before submitting; the `lnd_in` comparison must show no configuration
   differences.
 
+- Trim the DATM stream file lists to the run's years (`scripts/ppe_land_streams_v1.py`): the full
+  1950–2024 lists cost 1.1 s per file in time-axis reads before the first step.
+- Keep one monthly history tape (`scripts/ppe_land_hist_v1.sh`); Betacast's hourly forcing diagnostics
+  slow the run many times over.
+- Set `USER_JOB_PRIORITY` in the Betacast namelist (version 2): a queued job's priority cannot be changed.
+- Before using L1's states at new columns, check their land memory with `scripts/land_sites_v1.py`.
+
 **General**
 
 - Builds through `qcmd` on Derecho; Izumi batch jobs need `#PBS -V` (CIME needs Python ≥ 3.9).
 - `ERROR: No variable …` lines from Betacast's `auto-script.sh` (old MCT names) are harmless with nuopc.
+- Debug on one node: CIME allows at most 63 tasks in `develop` on Derecho, so one-node tests use `main` for
+  20 minutes (`scripts/ppe_land_testcase_v2.sh`); measure suspected I/O costs directly before running.
