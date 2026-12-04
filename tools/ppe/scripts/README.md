@@ -34,6 +34,11 @@ code that produced its results. The md5 sums identify the copies that were run o
 | `land_memory_v1.py` | land memory by region: normalized L2 − L1 by year | E10 | `aab81b74c12d24bc527016f70253640f` |
 | `land_sites_v1.py` | land memory at the site columns, against their anomaly variability | E10 | `13aa94a77728eb83a20761bec25c610d` |
 | `ppe_land_install_v1.sh` | install L1's restarts and the E10 analysis outputs in the data tree | E10 | `3d118e860ad2fd99ee0d76942b4f8390` |
+| `ppe_landab_v1.sh` | coupled land A/B member: nudged FHIST run with a given or the default land initial file | E12 | `98a6722dfad04475e545a4a65e2e2be7` |
+| `ppe_segment_v6.sh` | forcing segment v6: `--finidat`, `--rest-days`, automatic H₂O-forcing fix | E13 | `b07517cbb4e9e706ac070bb03b4c5505` |
+| `camiop_extract_v4.py` | v3 + `--combined` (all sites as columns of one file), `--sites-file`, `--neighbors N` | E13 | `5f38832fee3c544a4b778c34601860d4` |
+| `ppe_noise_v5.sh` | SCAM members v5: `--pts` column choice, `--ncdata`/`--finidat` for mid-run starts, site switch for members | E13 | `4f7117c51b3378a1521ff2ae2d8d1611` |
+| `sites_reference_v1.txt` | draft reference column list (`REFERENCE_COLUMNS.md`), `NAME LAT LON` | reference set | `1036b0f02d0d5f9dcc6f82e7a020e8a1` |
 | `ppe_data_setup_v1.sh` | create the PPE data tree (`PPE_DATA.md`), install the site files and frozen script copies | setup | `9be7bc13f3a17e99c2bce6ae4ab8b0b0` |
 
 Paths inside the scripts (`CAMROOT`, `CASES`, scratch, the fast mirror) are Derecho's and the user's; adapt

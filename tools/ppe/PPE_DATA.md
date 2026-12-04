@@ -15,7 +15,8 @@ purged):
       restarts/YYYY-MM-DD/            full 3-D restart sets for branch runs
     camiop/
       sites/<start>_<end>/            extracted single-column forcing, <case>.<site>.camiop.nc (fixed time)
-      columns/<set>/                  column-output CAMIOP sets by regime
+      columns/<set>/                  multi-column CAMIOP files (camiop_extract_v4 --combined), e.g. the
+                                      reference set of REFERENCE_COLUMNS.md, one file per set and period
     nudging/                          ERA5 nudging files we produce ourselves (e.g. late 2001)
     analysis/<ID>/                    results of an experiment: outputs (text, small netCDF) and
       scripts/                        a frozen copy of the scripts that produced them (with md5 sums)

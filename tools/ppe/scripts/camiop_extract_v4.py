@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""camiop_extract_v4.py CASE OUTDIR [--sites NAME:LAT:LON,...] [--run RUNDIR]
+
+Cut a PPE segment's global CAMIOP files (CASE.cam.h1i.<date>-00000.nc, one per model day) down to
+single columns, one file per site for the whole segment: OUTDIR/<CASE>.<site>.camiop.nc.
+
+For each site the nearest column is found separately on each horizontal dimension (ncol_d with
+lat_d/lon_d, ncol with lat/lon), by great-circle distance; every variable keeps its dimensions with
+the horizontal one reduced to 1, so SCAM reads the file like the global one (its reader accepts any
+set of columns).  Variables without a horizontal dimension are copied (time-dependent ones
+concatenated along time).  Output format: 64-bit offset netCDF.
+Default sites: Manus, Nauru, Darwin, Barrow, SGP.
+
+--combined NAME writes one file instead, OUTDIR/<CASE>.<NAME>.camiop.nc, with all the sites' columns
+(ncol = ncol_d = number of sites, in --sites order): SCAM picks the column nearest its PTS_LAT/PTS_LON,
+so one file serves every site and a member's site is chosen by the case settings alone.
+--sites-file FILE reads the sites from a file (NAME LAT LON per line, # comments) instead.
+--neighbors N takes the N nearest columns around each site (on each horizontal dimension), named
+<site>.1 (nearest) .. <site>.N, e.g. N=9 for a block of ~300 km at ne30.
+"""
+import argparse, glob, math, os, sys
+import numpy as np
+from netCDF4 import Dataset
+
+SITES = 'manus:-2.06:147.43,nauru:-0.521:166.916,darwin:-12.425:130.892,barrow:71.323:203.389,sgp:36.605:262.515'
+ap = argparse.ArgumentParser()
+ap.add_argument('case'); ap.add_argument('outdir')
+ap.add_argument('--sites', default=SITES)
+ap.add_argument('--run', default=None, help='run directory (default /glade/derecho/scratch/jet/CASE/run)')
+ap.add_argument('--combined', default=None, help='write one file with all the sites as columns')
+ap.add_argument('--sites-file', default=None)
+ap.add_argument('--neighbors', type=int, default=1)
+a = ap.parse_args()
+run = a.run or f'/glade/derecho/scratch/jet/{a.case}/run'
+files = sorted(glob.glob(os.path.join(run, f'{a.case}.cam.h1i.*.nc')))
+if not files:
+    sys.exit(f'no CAMIOP files {a.case}.cam.h1i.*.nc in {run}')
+if a.sites_file:
+    sites = [(l.split()[0], float(l.split()[1]), float(l.split()[2])) for l in open(a.sites_file)
+             if l.strip() and not l.lstrip().startswith('#')]
+else:
+    sites = [(s.split(':')[0], float(s.split(':')[1]), float(s.split(':')[2])) for s in a.sites.split(',')]
+os.makedirs(a.outdir, exist_ok=True)
+HDIMS = {'ncol_d': ('lat_d', 'lon_d'), 'ncol': ('lat', 'lon')}
+
+def nearest(lats, lons, tlat, tlon, k=1):
+    d = math.pi / 180.
+    h = np.sin(0.5*d*(lats - tlat))**2 + np.cos(d*tlat)*np.cos(d*lats)*np.sin(0.5*d*(lons - tlon))**2
+    return [int(i) for i in np.argsort(h, kind='stable')[:k]]
+
+with Dataset(files[0]) as d0:
+    cols = {}   # site -> {hdim: index}
+    expanded = []
+    for name, tlat, tlon in sites:
+        names = [name] if a.neighbors == 1 else [f'{name}.{j+1}' for j in range(a.neighbors)]
+        for nm in names:
+            cols[nm] = {}
+        for hd, (vla, vlo) in HDIMS.items():
+            if hd in d0.dimensions and vla in d0.variables:
+                la = np.asarray(d0[vla][:], np.float64); lo = np.asarray(d0[vlo][:], np.float64)
+                for nm, i in zip(names, nearest(la, lo, tlat, tlon % 360, a.neighbors)):
+                    cols[nm][hd] = i
+                    print(f'{nm:10s} {hd:7s} column {i+1:6d} at {la[i]:9.4f} {lo[i]:9.4f}')
+        expanded += [(nm, tlat, tlon) for nm in names]
+    sites = expanded
+    tdim = [d for d, v in d0.dimensions.items() if v.isunlimited()]
+    tdim = tdim[0] if tdim else 'time'
+
+# one pass over the daily files: each variable is read whole (large contiguous reads; a single column
+# of a (time, lev, ncol) variable would be one small read per time and level) and every site's column
+# is taken from it
+outs = {}
+# total number of time samples, so the output's time dimension can be fixed (not UNLIMITED): a
+# record (unlimited) layout interleaves every time-dependent variable, and reading one variable's
+# whole series (SCAM reads the time axis at startup) then touches the whole file
+ntotal = 0
+for f in files:
+    with Dataset(f) as d:
+        ntotal += len(d.dimensions[tdim])
+groups = {a.combined: [n for n, _, _ in sites]} if a.combined else {n: [n] for n, _, _ in sites}
+with Dataset(files[0]) as d0:
+    for name, members in groups.items():
+        out = os.path.join(a.outdir, f'{a.case}.{name}.camiop.nc')
+        o = Dataset(out, 'w', format='NETCDF3_64BIT_OFFSET')
+        o.setncatts({k: d0.getncattr(k) for k in d0.ncattrs()})
+        o.setncattr('camiop_extract', '; '.join(f'{m}: columns {cols[m]} (0-based)' for m in members)
+                    + f' from {len(files)} daily files of {a.case}')
+        for dn, dm in d0.dimensions.items():
+            if dn == tdim:
+                o.createDimension(dn, ntotal)
+            elif dn in HDIMS:
+                o.createDimension(dn, len(members))
+            else:
+                o.createDimension(dn, len(dm))
+        for vn, v in d0.variables.items():
+            nv = o.createVariable(vn, v.dtype, v.dimensions)
+            nv.setncatts({k: v.getncattr(k) for k in v.ncattrs() if k != '_FillValue'})
+        outs[name] = (out, o, members)
+nt = 0
+for k, f in enumerate(files):
+    with Dataset(f) as d:
+        d.set_auto_mask(False)
+        n = len(d.dimensions[tdim])
+        for vn, v in d.variables.items():
+            dims = v.dimensions
+            data = v[...] if dims else v[...]
+            for name, (out, o, members) in outs.items():
+                if any(dn in HDIMS for dn in dims):
+                    hd = [dn for dn in dims if dn in HDIMS][0]
+                    sl = tuple([cols[m][hd] for m in members] if dn == hd else slice(None) for dn in dims)
+                    part = data[sl]
+                else:
+                    part = data
+                if tdim in dims:
+                    idx = [slice(None)] * len(dims); idx[dims.index(tdim)] = slice(nt, nt + n)
+                    o[vn][tuple(idx)] = part
+                elif k == 0:
+                    o[vn][...] = part
+    nt += n
+    print(f'{k+1:3d}/{len(files)} {os.path.basename(f)}: {nt} time samples so far', flush=True)
+for name, (out, o, members) in outs.items():
+    o.close()
+    print(f'wrote {out}: {nt} time samples')
