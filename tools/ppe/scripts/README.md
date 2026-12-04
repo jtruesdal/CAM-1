@@ -42,6 +42,9 @@ code that produced its results. The md5 sums identify the copies that were run o
 | `ppe_segment_v7.sh` | v6 with the moved ERA5 nudging data and nudging through 2008-12-31 | next forcing runs | `1982683bc735100a78fa64078f7f72e3` |
 | `ppe_landab_v2.sh` | v1 with the moved ERA5 nudging data and nudging through 2008-12-31 | next land A/B runs | `6d9abe400e4b74446c9390fca9ada336` |
 | `ppe_nudgepath_v1.sh` | point existing cases at the moved nudging data; check the start date's file exists | E12, E13 | `eae34e8af2fb9c218a068377169e32a3` |
+| `sites_reference_v2.txt` | reference columns v2 with fixed IDs and groups (`ID NAME LAT LON GROUP`), incl. E3SM SCM library cases | reference set | `b63f071762c550bf2b223180b64c55ae` |
+| `camiop_extract_v5.py` | v4 + `--ids`/`--groups` from the reference list; combined files hold each column once and record `ID:NAME:column` | reference set, E13 | `1dabd4b2b497b9e2cdc114051bb8467f` |
+| `ppe_noise_v6.sh` | v5 + `--site ID` (base and member): the column of that ID in a combined forcing file | E13 | `6a7bb473300aaf5b17da4ca6cfee80d3` |
 | `ppe_data_setup_v1.sh` | create the PPE data tree (`PPE_DATA.md`), install the site files and frozen script copies | setup | `9be7bc13f3a17e99c2bce6ae4ab8b0b0` |
 
 Paths inside the scripts (`CAMROOT`, `CASES`, scratch, the fast mirror) are Derecho's and the user's; adapt
