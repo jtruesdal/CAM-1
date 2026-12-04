@@ -34,7 +34,7 @@ purged):
 | case directories | `/glade/campaign/cgd/amp/jet/cases/<case>` | CIME's place; names `PPE.<kind>.<details>` |
 | run directories, global CAMIOP | `/glade/derecho/scratch/jet/<case>/run` | large and temporary: extract, then delete |
 | fast input-data mirror | `/glade/campaign/cgd/amp/jet/inputdata_fast` | a full `DIN_LOC_ROOT`, shared with StormSPEED (linked here) |
-| ERA5 nudging, 2002–2008 | `/glade/campaign/cesm/stormspeed/ERA5_nudging_input_1h/2002-2008/ne30np4/L32/` | StormSPEED's set (`ERA5_x_ne30np4_L32_rgC2_WO.%y-%m-%d-%s.nc`) |
+| ERA5 nudging, 2002–2008 | `/glade/campaign/cesm/community/StormSPEED/ERA5_nudging_input_1h/2002-2008/ne30np4/L32/` | StormSPEED's set (`ERA5_x_ne30np4_L32_rgC2_WO.%y-%m-%d-%s.nc`), hourly 2002-01-01 00Z – 2008-12-31 23Z; moved here on 2026-12-04 from `/glade/campaign/cesm/stormspeed/…` (cases made before then: `scripts/ppe_nudgepath_v1.sh`) |
 | ERA5 land forcing (DATM, 0.5°, 1950–2024) | `/glade/campaign/cgd/amp/zarzycki/DATM_FORCING/ERA5/` | Colin Zarzycki's set, used by Betacast |
 | scripts | `tools/ppe/scripts/` on `compassdev` | one versioned source; `analysis/<ID>/scripts/` holds frozen copies |
 

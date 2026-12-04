@@ -188,7 +188,7 @@ Each tier passes a smaller, better-constrained set of candidates to the next.
 | Compset | `F2000climo_SROF`: F2000climo with a stub runoff model, because the standard runoff model fails in SCAM. Defined in `cime_config/config_compsets.xml`. |
 | Grid | `ne30_ne30_mg17`. Physics must be on the np4 grid (not pg3), because the ERA5 nudging files are on ne30np4. |
 | Build | Debug (`DEBUG = TRUE`), Intel compiler, Derecho |
-| Nudging data | Hourly ERA5 on ne30np4, 32 levels: `/glade/campaign/cesm/stormspeed/ERA5_nudging_input_1h/2002-2008/ne30np4/L32/` |
+| Nudging data | Hourly ERA5 on ne30np4, 32 levels: `/glade/campaign/cesm/community/StormSPEED/ERA5_nudging_input_1h/2002-2008/ne30np4/L32/` |
 | Nudging settings | U, V, T, Q coefficients 0.1667 (τ ≈ 6 h); PS not nudged; window 2002-01-01 to 2008-12-10 |
 | 3D CAMIOP testmod | `cime_config/testdefs/testmods_dirs/cam/scm_prep_ERAnudge_global`, a copy of `scm_prep_todd_ERAnudge` with the `Nudge_hwin_*` lines removed. The original nudges everywhere *except* a box around Manus; without the window settings, nudging is global. |
 | SCAM BFB settings | `scm_cambfb_mode = .true.`, `scm_use_3dfrc = .true.`, `scm_relaxation = .false.`, `scm_use_obs_uv = .true.` |
