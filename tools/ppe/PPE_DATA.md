@@ -46,3 +46,21 @@ purged):
 - An experiment's results go to `analysis/<ID>/`, with the scripts that produced them copied into
   `analysis/<ID>/scripts/` from `tools/ppe/scripts/` at the time they were run.
 - Large intermediate data (global CAMIOP, full histories) do not go here.
+
+## Using the production CAMIOP data (E14, 2002)
+
+Run `PPE.prod.2002`: global ne30 CAMIOP every step for 2002 (daily files, ~24 GB each, in
+`/glade/derecho/scratch/jet/PPE.prod.2002/run`), a CAM initial file (`cam.i`) and restarts on the 1st of
+every month.
+
+- **Aerosols spin up in January.** They start from a year-2000 climatological state; use data from
+  February on, and from mid-February for work sensitive to aerosols (the Aitken mode adjusts slowest).
+- **The aerosols are CAM's own.** Nudging constrains T, Q, U and V only; aerosol removal follows CAM's
+  precipitation, and emissions are CMIP6 historical. Comparisons with observed aerosols or
+  aerosol–cloud measurements see CAM's aerosol state.
+- **SCAM members start on the 1st of a month.** The CAMIOP files hold aerosol tendencies, not values;
+  a member's initial state, aerosols included, comes from that month's `cam.i` (`ncdata`), and its land
+  state from the CLM restart of the same date (`finidat`).
+- **Within a member, aerosols evolve freely** unless relaxed to the 3-D column
+  (`PPE_DESIGN_FINDINGS.md` §4.3).
+
