@@ -632,6 +632,7 @@ CONTAINS
 
     ! History namelist items
     namelist /cam_history_nl/ ndens, nhtfrq, mfilt, inithist, inithist_all,    &
+         write_camiop,                                                         &
          avgflag_pertape, empty_htapes, write_nstep0, lcltod_start, lcltod_stop,&
          fincl1lonlat, fincl2lonlat, fincl3lonlat, fincl4lonlat, fincl5lonlat, &
          fincl6lonlat, fincl7lonlat, fincl8lonlat, fincl9lonlat,               &
@@ -658,6 +659,7 @@ CONTAINS
     mfilt                    = 30
     inithist                 = 'YEARLY'
     inithist_all             = .false.
+    write_camiop             = .false.
     empty_htapes             = .false.
     lcltod_start(:)          = 0
     lcltod_stop(:)           = 0
@@ -875,6 +877,7 @@ CONTAINS
     call mpi_bcast(mfilt, ptapes, mpi_integer, masterprocid, mpicom, ierr)
     call mpi_bcast(inithist,len(inithist), mpi_character, masterprocid, mpicom, ierr)
     call mpi_bcast(inithist_all,1, mpi_logical, masterprocid, mpicom, ierr)
+    call mpi_bcast(write_camiop,1, mpi_logical, masterprocid, mpicom, ierr)
     call mpi_bcast(lcltod_start, ptapes, mpi_integer, masterprocid, mpicom, ierr)
     call mpi_bcast(lcltod_stop,  ptapes, mpi_integer, masterprocid, mpicom, ierr)
     call mpi_bcast(collect_column_output, ptapes, mpi_logical, masterprocid, mpicom, ierr)
@@ -924,6 +927,9 @@ CONTAINS
     end if
     if (inithist == 'CAMIOP') then
        write_camiop=.true.
+    end if
+    if (masterproc .and. write_camiop) then
+       write(iulog,*)'CAMIOP output will be written.'
     end if
     ! separate namelist reader for the satellite history file
     call sat_hist_readnl(nlfile, hfilename_spec, mfilt, fincl, nhtfrq, avgflag_pertape)
