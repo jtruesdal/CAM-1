@@ -31,7 +31,7 @@ use scam_column_mod, only: scam_find_column, scam_horiz_dims, scam_nearest_colum
                            great_circle_deg => scam_great_circle_deg
 use cam_logfile,    only: iulog
 use cam_abortutils, only: endrun
-use time_manager,   only: get_curr_date, get_nstep,is_first_step,get_start_date,timemgr_time_inc
+use time_manager,   only: get_curr_date, get_nstep,is_first_step,is_first_restart_step,get_start_date,timemgr_time_inc
 use error_messages, only: handle_ncerr
 
 
@@ -1226,30 +1226,16 @@ subroutine setiopupdate
 !     Check if iop data needs to be updated and set doiopupdate accordingly
 !------------------------------------------------------------------------------
 
-   if ( is_first_step() ) then
-      doiopupdate = .true.
-
-   else
-
+   ! read the forcing at the first step, after a restart, and when an IOP time is crossed
+   doiopupdate = is_first_step() .or. is_first_restart_step()
+   if (.not. is_first_step()) then
       call timemgr_time_inc(bdate, 0, next_date, next_sec, inc_s=tsec(iopTimeIdx+1))
-      if ( ncdate > next_date .or. (ncdate == next_date &
-         .and. ncsec >= next_sec)) then
+      do while ( ncdate > next_date .or. (ncdate == next_date .and. ncsec >= next_sec))
          doiopupdate = .true.
-         ! check to see if we need to move iopindex ahead more than 1 step
-         do while ( ncdate > next_date .or. (ncdate == next_date .and. ncsec >= next_sec))
-            iopTimeIdx = iopTimeIdx + 1
-            call timemgr_time_inc(bdate, 0, next_date, next_sec, inc_s=tsec(iopTimeIdx+1))
-         end do
-#if DEBUG > 2
-         if (masterproc) write(iulog,*) sub//'nstep = ',get_nstep()
-         if (masterproc) write(iulog,*) sub//'ncdate=',ncdate,' ncsec=',ncsec
-         if (masterproc) write(iulog,*) sub//'next_date=',next_date,' next_sec=',next_sec
-         if (masterproc) write(iulog,*) sub//':******* do iop update'
-#endif
-      else
-         doiopupdate = .false.
-      end if
-   endif                     ! if (endstep = 1 )
+         iopTimeIdx = iopTimeIdx + 1
+         call timemgr_time_inc(bdate, 0, next_date, next_sec, inc_s=tsec(iopTimeIdx+1))
+      end do
+   end if
 !
 !     make sure we're
 !     not going past end of iop data
