@@ -63,4 +63,3 @@ every month.
   state from the CLM restart of the same date (`finidat`).
 - **Within a member, aerosols evolve freely** unless relaxed to the 3-D column
   (`PPE_DESIGN_FINDINGS.md` §4.3).
-
