@@ -49,6 +49,7 @@ code that produced its results. The md5 sums identify the copies that were run o
 | `ppe_production_v1.sh` | continuous CAMIOP forcing run: CAMIOP every step (`write_camiop`), monthly `cam.i` and restarts, one month per job | production | `ff2abc0bb6335faa32d36489d847cadf` |
 | `ppe_data_setup_v1.sh` | create the PPE data tree (`PPE_DATA.md`), install the site files and frozen script copies | setup | `9be7bc13f3a17e99c2bce6ae4ab8b0b0` |
 | `camiop_extract_v6.py` | v5 writing netCDF-4 classic, converted to 64-bit offset with `nccopy` at the end: v5 spent hours defining a large fixed-time output (each definition moved all allocated data); prints seconds per daily file | production (ref2002) | `29d235508535f1a31740a8f21b670f28` |
+| `camiop_extract_v7.py` | v6 + `--workers N`: N processes read and cut daily files, the main process writes in day order (same output); stops on truncated daily files (they read as zeros) and on default-fill values | later years | `c913631d6d35c77c98144813bad323fd` |
 
 Paths inside the scripts (`CAMROOT`, `CASES`, scratch, the fast mirror) are Derecho's and the user's; adapt
 them when running elsewhere. Scripts that write output take their output location as an argument.
