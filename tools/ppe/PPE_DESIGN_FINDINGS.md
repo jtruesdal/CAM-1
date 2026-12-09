@@ -319,6 +319,23 @@ Requirements found on the way (all in `ppe_noise_v4.sh`):
 - the "co2/ch4/f11 volume mixing ratio = 0" lines in a SCAM `atm.log` are only the startup report: in
   CAMIOP replay the greenhouse gases are read from the IOP file every step (also in exact runs).
 
+### 6.1a Starting members later than the forcing run (E13)
+
+A member starting at the forcing run's start (from that run's own initial files) is exact. For later
+start dates:
+
+- **a monthly CAM initial file is not exact**: SCAM started on 2002-02-01 from `PPE.prod.2002`'s
+  `cam.i` was off from the first step (0.16 K, 3.7e-4 kg/kg on day 1; 0.12 K day 2; 0.04 K day 3),
+  because initial files hold the post-physics state (`cam.i` T at Manus differs from the CAMIOP state
+  at the same time by up to 0.78 K at the top level);
+- **SCAM restarts are bit-for-bit** (after two fixes: the IOP time axis and the column's element and
+  point are now also set when not an initial run): day 1, restart, day 2 equals the continuous run
+  (`cprnc` identical, 96 steps exact);
+- so **members start from a per-column control run's monthly restarts** (`ppe_control_v1.sh`): one
+  SCAM control per column from the forcing run's start, a restart on the 1st of every month, and members
+  branch from it. A CAMIOP file is not an initial state (it holds the dynamics state and only the
+  tendencies of the other constituents).
+
 ### 6.2 Noise floor
 
 Eight members at Manus (the base case and seven with `pertlim` = ±5e-15 … 3e-14), 30 days from 2002-08-25,
