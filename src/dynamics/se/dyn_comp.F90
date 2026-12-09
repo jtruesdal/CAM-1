@@ -785,10 +785,10 @@ subroutine dyn_init(dyn_in, dyn_out)
 
    call set_phis(dyn_in)
 
+   if (use_iop .and. masterproc) call setiopupdate_init()
    if (initial_run) then
       call read_inidat(dyn_in)
       if (use_iop .and. masterproc) then
-         call setiopupdate_init()
          call readiopdata( hvcoord%hyam, hvcoord%hybm, hvcoord%hyai, hvcoord%hybi, hvcoord%ps0 )
          call scm_setinitial(dyn_in%elem)
       end if
