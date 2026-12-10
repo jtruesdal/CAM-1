@@ -412,17 +412,130 @@ Each scalar is also given **relative to `m0000`**: a value of 0.8 means 20% less
 - consider separating levels or regimes (e.g. lower and upper troposphere) as separate metrics, so improvement in one layer can't hide degradation in another
 - consider using the leading principal components of the mean profile as emulator targets
 
-### 7.6 Independent observations
+### 7.6 Observational constraints
 
-Nudging metrics alone can reward compensating errors, so each candidate should also be scored against data the nudging doesn't use.
+Using observations to improve the parameterizations is the main purpose of this framework, and the
+nudging metrics alone are not enough for it: they can reward compensating errors (Section 2.5), and
+nudged T and q are close to ERA5 by construction. This section lists what is observed at the
+reference columns, how observations fit the framework, and the next steps for each use.
 
-| Data | Variables | Notes |
-|---|---|---|
-| ARM Manus, Nauru, Darwin (2002–2008) | Surface precipitation; broadband surface radiative fluxes; cloud-fraction profiles from ARSCL (radar–lidar); liquid water path and precipitable water from microwave radiometers; MICROBASE cloud microphysics retrievals | Point measurements versus a ~100 km ne30 column: compare time averages and statistics (diurnal cycle, distributions), not individual times. |
-| Satellite precipitation (e.g. GPM IMERG) | Precipitation over the grid box | Matches the column's spatial scale better |
-| CERES (e.g. EBAF or SYN products) | Top-of-atmosphere and surface radiative fluxes, cloud radiative effect | Key protection against radiation–convection compensation |
+#### 7.6.1 Why this setup suits observations
 
-**Choosing comparable quantities.** Nudged T and q are close to ERA5 by construction, so they aren't useful independent metrics. Precipitation, cloud, liquid water path and radiation are the informative quantities. Observational uncertainty and representativeness error go into the `Var_obs` term of the implausibility (Section 2.7).
+- **The columns are synchronous with reality.** The forcing comes from a 3-D run nudged to ERA5, so
+  every SCAM day is a real date at a real place. Members can be compared with observations event by
+  event (this rain event, this cloud regime on this day), not only as climatologies. Classical SCM
+  evaluation has a handful of intensive observing periods (IOPs); this setup has continuous years at
+  101 columns.
+- **The replay is exact.** `m0000` reproduces the 3-D column bit for bit, so `m0000` against
+  observations is the default model's error under its own large-scale state, and every member's
+  difference from `m0000` is due to its parameters alone.
+- **The limits come from the same design.** The large-scale forcing (advection, vertical motion) is
+  the 3-D run's with default parameters: a member's physics does not feed back on its large-scale
+  flow, and CAM's large-scale state is not the observed one. ERA5 is the nudging target and has
+  assimilated radiosondes, so T, q and winds are not independent.
+
+#### 7.6.2 What is observed during 2002-2008
+
+| Data | Where | When | Quantities | Use |
+|---|---|---|---|---|
+| ARM Best Estimate (ARMBEATM, ARMBECLDRAD) | SGP, North Slope (Barrow), Manus, Nauru, Darwin (IDs 1, 2, 4, 5, 6) | hourly; ARMBEATM from 1994 (SGP), 1996 (Manus), 1998 (Nauru), 2001 (North Slope), 2002 (Darwin), into ~2010-2012 | cloud-fraction profiles (ARSCL, radar-lidar), liquid water path and precipitable water (microwave radiometer), surface radiative fluxes, precipitation, surface meteorology | point measurements built for model evaluation; the main source at the ARM sites |
+| ARM variational analysis (VARANAL) | SGP continuous (about 1999-2009); IOPs, e.g. M-PACE (2004), TWP-ICE (2006), CLASIC (2007), ISDAC (2008) | hourly or 3-hourly | large-scale forcing; apparent heat source and moisture sink (Q1, Q2); cloud and surface fields | domain averages (300 km at SGP), close to an ne30 column; Q1/Q2 against the members' physics tendencies |
+| Field campaigns (group B, `REFERENCE_COLUMNS.md`) | 16 campaigns inside 2002-2008 | IOP periods | aircraft and surface microphysics, radiation, soundings | event-level case studies with the richest data |
+| CERES SYN1deg | every column | hourly, 1°, from March 2000 | TOA, surface and in-atmosphere radiative fluxes (all-sky, clear-sky), cloud properties | all 101 columns; the main protection against radiation-convection compensation |
+| CERES EBAF | every column | monthly, 1° | TOA and surface fluxes, cloud radiative effect | climatological constraint |
+| GPM IMERG (V07, Final) | every column | half-hourly, 0.1°, from June 2000 | precipitation | averaged over the column's area; better matched in scale than a gauge |
+| MODIS (Terra from 2000, Aqua from 2002), ISCCP | every column | daily or 3-hourly | cloud fraction, optical depth, cloud-top pressure | through the COSP simulators (7.6.5) |
+| CloudSat and CALIPSO | along the satellite tracks | from mid-2006 | cloud and precipitation vertical structure | through COSP; only the 2006-2008 forcing years |
+
+Notes: the ARM periods are approximate (check each product's span in the ARM data discovery
+tool). Oliktok and the Eastern North Atlantic (IDs 3 and 7) have no ARM measurements before 2013. ERA5
+is the nudging target, not an independent observation.
+
+#### 7.6.3 Model output for the comparison
+
+Bases from `scripts/ppe_noise_v8.sh` on write **tape 3 (`h2a`): hourly means** of the quantities the
+observations measure (tested 2026-12-09: the run stays exact):
+
+| Observed | CAM field(s) |
+|---|---|
+| precipitation | `PRECT` (`PRECC`, `PRECL`) |
+| precipitable water, liquid and ice water path | `TMQ`, `TGCLDLWP`, `TGCLDIWP` |
+| cloud fraction: total, by level, profile | `CLDTOT`, `CLDLOW`, `CLDMED`, `CLDHGH`, `CLOUD` (with `CLDLIQ`, `CLDICE`, `RELHUM`) |
+| surface radiation (down, net; clear-sky) | `FSDS`, `FLDS`, `FSNS`, `FLNS`, `FSDSC`, `FLDSC` |
+| TOA radiation (reflected SW, OLR, net; clear-sky; cloud radiative effect) | `FSUTOA`, `FLUT`, `FSNT`, `FLNT`, `FSNTC`, `FLUTC`, `SWCF`, `LWCF` |
+| surface turbulent fluxes, near-surface state | `LHFLX`, `SHFLX`, `TS`, `TREFHT`, `QREFHT`, `PS` |
+| apparent heat source Q1, moisture sink Q2 | `PTTEND` (total physics T tendency, incl. radiation), `PTEQ`, `QRL`, `QRS` |
+| (nudging) | `Nudge_T`, `Nudge_Q` |
+
+Definitions differ, and the comparison has to account for it: ARSCL cloud fraction counts every
+hydrometeor the radar and lidar detect (including precipitation), CAM's `CLOUD` does not; the
+radiometer's liquid water path can include drizzle; Q1/cp is compared with `PTTEND` and −Q2/L with
+`PTEQ`, the physics tendencies alone (the nudging tendency is the model's correction, not a
+diabatic process). Satellite cloud products need the simulators of 7.6.5.
+
+#### 7.6.4 Matching in time and space
+
+- **Time:** same dates and hours (UTC). Point observations are compared as hourly-to-daily means,
+  diurnal composites, distributions (e.g. of hourly rain rates) and regime composites (sorted by
+  500-hPa vertical velocity from the forcing, or by observed cloud regime), rather than instant by
+  instant.
+- **Space:** an ne30 column is ~100 km across. Area-averaged products (IMERG averaged over the
+  column, CERES at 1°, VARANAL over 300 km) match it best; ARM point measurements need time
+  averaging, and their representativeness error goes into `Var_obs` (7.8). ARM-DIAGS (Zhang et al.
+  2020) addresses exactly this point-versus-grid comparison.
+- **Vertical:** observed profiles are on height or pressure levels; interpolate the model's hybrid
+  levels with `PS` and the hybrid coefficients.
+- **Aerosols:** observed clouds and radiation reflect the real aerosols, the members' CAM's own, which
+  spin up in January (use February on) and drift within a member (`PPE_DESIGN_FINDINGS.md` §4.3).
+  Deciding whether to relax the members' aerosols to the forcing column matters for these metrics in
+  particular.
+
+#### 7.6.5 How observations enter the framework, and next steps
+
+1. **Evaluating the default model.** `m0000` (or a control run) against observations, per column,
+   season and regime: which errors are large, which are systematic, and which depend on the regime.
+   This baseline decides which observational metrics are worth building.
+   *Next:* a reader that turns each product into an hourly series per column and date range
+   (one file per column, CF names, units, uncertainty where given); start with ARMBE at Manus, Nauru,
+   Darwin and SGP, IMERG and CERES SYN1deg at all ARM columns, for 2002; a comparison script for
+   `m0000` or a control's `h2a` output.
+2. **Observational metrics per member.** Like the nudging metrics (7.5), per member and relative to
+   `m0000`: mean bias, RMSE and correlation of daily means, diurnal-cycle amplitude and phase,
+   distribution distances (e.g. of rain rates), each normalized by observational uncertainty and the
+   noise floor of that field.
+   *Next:* choose the metric set from use 1; add an `[observations]` table to the TOML configuration
+   (product file per column, field mapping) and an observational module to `ppe_analyze.py`; measure
+   the noise floor of the `h2a` fields with `pertlim` members.
+3. **Constraints in history matching (7.8).** Each observational metric adds an implausibility term,
+   with `Var_obs` made of: measurement uncertainty; representativeness (point versus column); and,
+   specific to this design, a **forcing term**, because even the best parameters see CAM's default
+   large-scale flow, not the real one. At SGP the forcing term can be estimated by comparing the
+   CAMIOP forcing for 2002 (ω, advective tendencies) with VARANAL's for the same days.
+   *Next:* estimate the three terms per metric and column; combine with the nudging metrics; decide
+   how to weight regimes so no regime's improvement hides another's degradation.
+4. **Process diagnostics.** VARANAL Q1/Q2 against `PTTEND`/`PTEQ` at SGP (the observational
+   counterpart of the nudging metric, and a check on ERA5); convective onset (precipitation against
+   precipitable water); cloud-regime composites. ARM-DIAGS provides many of these diagnostics for
+   ARM sites.
+   *Next:* run ARM-DIAGS on `m0000` and a few members (an adapter from `h2a` to its input format);
+   compute Q1/Q2 comparisons at SGP for 2002.
+5. **Satellite simulators (COSP).** CAM's COSP (`-cosp` in `CAM_CONFIG_OPTS`) produces ISCCP, MODIS,
+   MISR, CALIPSO and CloudSat diagnostics comparable with those products. It needs its own base build
+   (COSP changes the build), and it has not been tried in CAMIOP-mode SCAM.
+   *Next:* build a `-cosp` base, run 1 day, check exactness and the COSP output; CloudSat/CALIPSO need
+   forcing from 2006 on.
+6. **Campaign case studies (group B).** During the IOPs the observations are richest (aircraft
+   microphysics, dense soundings). For campaigns that also have an observation-derived SCAM forcing
+   (e.g. TWP-ICE, M-PACE, ISDAC), running both forcings for the same days separates forcing error from
+   physics error.
+   *Next:* a per-campaign list of available data and forcings; one campaign as a worked example.
+
+Related work: the HighTune calibration (Couvreux et al. 2021; Hourdin et al. 2021) history-matches
+single-column runs against reference simulations case by case, and finds that the parameter space
+it keeps carries over to the 3-D model; here observations and nudging tendencies play the role of
+the reference. For CLUBB in SCAM, few of its many parameters matter and which ones depends on the
+cloud regime (Guo et al. 2014), an argument for regime-specific metrics and for training and
+validation columns within each regime (`REFERENCE_COLUMNS.md`).
 
 ### 7.7 Emulators
 
@@ -492,7 +605,7 @@ Nudging metrics alone can reward compensating errors, so each candidate should a
 7. **Per-member overrides in `ppe_setup.py`** (Section 7.4) and multi-segment, multi-column analysis.
 8. **Performance:** profile, optimized build (with check 0.9), column-subset CAMIOP files, the memory footprint.
 9. **Segment generator** for 3D CAMIOP production, and column extraction; then production for 2002–2008.
-10. **Observational metrics** (ARM, IMERG, CERES), emulators and history matching (Sections 7.6–7.8).
+10. **Observational constraints** (Section 7.6.5: reader per product and column, evaluation of the default model, observational metrics in `ppe_analyze.py`, COSP base), then emulators and history matching (Sections 7.7–7.8).
 11. **Tiers 2 and 3.**
 
 ---
@@ -623,8 +736,11 @@ The same text is kept in the workbench as `docs/scam_workflow.md`.
 *Citations are from memory; check the details (year, journal, pages) before using them in a publication.*
 
 - Couvreux, F., and coauthors, 2021: Process-based climate model development harnessing machine learning: I. A calibration tool for parameterization improvement. *J. Adv. Model. Earth Syst.*, 13, e2020MS002217.
+- Doelling, D. R., and coauthors, 2013: Geostationary enhanced temporal interpolation for CERES flux products. *J. Atmos. Oceanic Technol.*, 30, 1072–1090. (CERES SYN1deg.)
 - Eidhammer, T., and coauthors, 2024: An extensible perturbed parameter ensemble for the Community Atmosphere Model version 6. *Geosci. Model Dev.*, 17, 7835–7853. (Parameter ranges: Table 1.)
 - Gettelman, A., J. E. Truesdale, J. T. Bacmeister, P. M. Caldwell, R. B. Neale, P. A. Bogenschutz, and I. R. Simpson, 2019: The Single Column Atmosphere Model version 6 (SCAM6): Not a scam but a tool for model evaluation and development. *J. Adv. Model. Earth Syst.*, 11, 1381–1401.
+- Guo, Z., M. Wang, Y. Qian, V. E. Larson, and coauthors, 2014: A sensitivity analysis of cloud properties to CLUBB parameters in the single-column Community Atmosphere Model (SCAM5). *J. Adv. Model. Earth Syst.*, 6, 829–858.
+- Huffman, G. J., and coauthors, 2020: Integrated Multi-satellitE Retrievals for the Global Precipitation Measurement (GPM) mission (IMERG). In *Satellite Precipitation Measurement*, Springer, 343–353.
 - Hourdin, F., and coauthors, 2017: The art and science of climate model tuning. *Bull. Amer. Meteor. Soc.*, 98, 589–602.
 - Hourdin, F., and coauthors, 2021: Process-based climate model development harnessing machine learning: II. Model calibration from single column to global. *J. Adv. Model. Earth Syst.*, 13, e2020MS002225.
 - Klinker, E., and P. D. Sardeshmukh, 1992: The diagnosis of mechanical dissipation in the atmosphere from large-scale balance requirements. *J. Atmos. Sci.*, 49, 608–627.
@@ -634,7 +750,12 @@ The same text is kept in the workbench as `docs/scam_workflow.md`.
 - Phillips, T. J., and coauthors, 2004: Evaluating parameterizations in general circulation models: Climate simulation meets weather prediction. *Bull. Amer. Meteor. Soc.*, 85, 1903–1915.
 - Randall, D. A., K.-M. Xu, R. J. C. Somerville, and S. Iacobellis, 1996: Single-column models and cloud ensemble models as links between observations and climate models. *J. Climate*, 9, 1683–1697.
 - Rodwell, M. J., and T. N. Palmer, 2007: Using numerical weather prediction to assess climate models. *Quart. J. Roy. Meteor. Soc.*, 133, 129–146.
+- Swales, D. J., R. Pincus, and A. Bodas-Salcedo, 2018: The Cloud Feedback Model Intercomparison Project Observational Simulator Package: Version 2. *Geosci. Model Dev.*, 11, 77–81. (COSP2.)
 - Williams, K. D., and coauthors, 2013: The Transpose-AMIP II experiment and its application to the understanding of Southern Ocean cloud biases in climate models. *J. Climate*, 26, 3258–3274.
 - Williamson, D., M. Goldstein, L. Allison, A. Blaker, P. Challenor, L. Jackson, and K. Yamazaki, 2013: History matching for exploring and reducing climate model parameter space using observations and a large perturbed physics ensemble. *Climate Dyn.*, 41, 1703–1729.
+- Xie, S., and coauthors, 2004: Developing long-term single-column model/cloud system-resolving model forcing data using numerical weather prediction products constrained by surface and top of the atmosphere observations. *J. Geophys. Res.*, 109, D01104. (Continuous SGP forcing.)
+- Xie, S., and coauthors, 2010: Clouds and more: ARM climate modeling best estimate data. *Bull. Amer. Meteor. Soc.*, 91, 13–20. (ARMBE.)
 - Xie, S., H.-Y. Ma, J. S. Boyle, S. A. Klein, and Y. Zhang, 2012: On the correspondence between short- and long-time-scale systematic errors in CAM4/CAM5 for the Year of Tropical Convection. *J. Climate*, 25, 7937–7955.
+- Zhang, C., S. Xie, and coauthors, 2020: The ARM Data-Oriented Metrics and Diagnostics Package for Climate Models: A new tool for evaluating climate models with field data. *Bull. Amer. Meteor. Soc.*, 101, E1619–E1627.
 - Zhang, K., H. Wan, X. Liu, S. J. Ghan, G. J. Kooperman, P.-L. Ma, P. J. Rasch, D. Neubauer, and U. Lohmann, 2014: Technical Note: On the use of nudging for aerosol–climate model intercomparison studies. *Atmos. Chem. Phys.*, 14, 8631–8645.
+- Zhang, Y., S. Xie, S. A. Klein, and coauthors, 2018: The ARM cloud radar simulator for global climate models: Bridging field data and climate models. *Bull. Amer. Meteor. Soc.*, 99, 21–26.
