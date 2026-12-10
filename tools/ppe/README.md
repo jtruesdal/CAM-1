@@ -1,5 +1,8 @@
 # SCAM PPE tools
 
+New here? Start with `PPE_GETTING_STARTED.md` (setup, access check, a first base case and TOML
+ensemble), then `PPE_QUICKSTART.md` (the full workflow and how to design a PPE).
+
 See `PPE_GUIDE.md` for the science, the full workflow and next steps
 (draft, under review), and `PPE_DESIGN_FINDINGS.md` for the step-0 results (spin-up, replay, noise
 floor) and the revised design. `PPE_RUNS.md` lists every experiment run (where, why, results, scripts) with
@@ -32,6 +35,8 @@ member is a plain directory with copied namelists, run with the shared
    `tot_*` from the RMS profile), each also relative to `m0000`, alongside
    the parameter values. Needs all of a member's steps in its history files
    (set a large `mfilt` for the tape holding the nudging fields).
+   If `Nudge_T` is on more than one tape (bases from `scripts/ppe_noise_v7.sh` on),
+   `[analysis] tape` names the one to read (e.g. `"h1i"`).
 
 Only variables already present in the base `atm_in` can be perturbed. Add
 any others to the base case's `user_nl_cam` and rerun `preview_namelists`
