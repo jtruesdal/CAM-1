@@ -24,8 +24,33 @@ source ~/workbench/scam_env.csh           # or: module load conda; conda activat
 - Builds go through `qcmd`; scripts and checks need the `scamppe` Python environment (netCDF4, numpy,
   xarray). Below, `$S` is `.../cam6_4_207_compassdev.102726/tools/ppe/scripts` and `$T` is
   `.../tools/ppe`; in bash use `S=...`, in tcsh `set S = ...`, or write the paths out.
-- Cases are created in `/glade/campaign/cgd/amp/jet/cases`; runs write to scratch
-  (`/glade/derecho/scratch/jet/<case>/run`, executable in `.../<case>/bld/cesm.exe`).
+- Cases are created in `$PPE_CASES` (default `/glade/campaign/cgd/amp/jet/cases`); runs write to the
+  user's scratch (`/glade/derecho/scratch/$USER/<case>/run`, executable in `.../<case>/bld/cesm.exe`).
+
+### New users
+
+The scripts default to the original user's locations; everyone else sets these (tcsh: `setenv NAME value`;
+bash: `export NAME=value`), for example in their shell start-up file:
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `PPE_CAMROOT` | CAM checkout to build from (`compassdev`; your own clone, or a shared one you can read) | `/glade/campaign/cgd/amp/jet/collections/cam6_4_207_compassdev.102726` |
+| `PPE_CASES` | your case directory (must exist) | `/glade/campaign/cgd/amp/jet/cases` |
+| `PPE_FORCING_CASES` | where the forcing run's case is (read only) | `/glade/campaign/cgd/amp/jet/cases` |
+| `PPE_FAST` | the fast input-data mirror (read only) | `/glade/campaign/cgd/amp/jet/inputdata_fast` |
+| `PPE_PROJECT` | your account for the jobs | `P93300042` |
+| `PPE_SCRATCH` | where `scam_diffs_v4.py` and `noise_floor_v2.py` find runs | `/glade/derecho/scratch/$USER` |
+
+Then check, once, that you can read everything a case reads and write where cases go:
+
+```
+python3 $S/ppe_access_check_v1.py /glade/campaign/cgd/amp/jet/cases/PPE.smoke.004 \
+    /glade/campaign/cgd/amp/jet/cases/PPE.prod.2002 --file FORCING.nc
+```
+
+It must end with `0 problems`. A Python environment with netCDF4, numpy and xarray is needed (e.g. a copy
+of the `scamppe` conda environment); the TOML configuration's `case`, `base_rundir`, `exe`, `env_file` and
+`ppe_root` point to your own base and scratch.
 
 ## 1. The forcing data
 
@@ -55,16 +80,18 @@ script refuses truncated daily files. Earlier versions: v5 hangs for hours on la
 ## 2. A base case and the exactness check (tested)
 
 ```
-bash $S/ppe_noise_v7.sh base PPE.mine.004 FORCING.nc PPE.prod.2002 2002-01-01 2 --site 4
+bash $S/ppe_noise_v8.sh base PPE.mine.004 FORCING.nc PPE.prod.2002 2002-01-01 2 --site 4
 qcmd -A P93300042 -l walltime=01:00:00 -- bash -c "cd /glade/campaign/cgd/amp/jet/cases/PPE.mine.004 && ./case.build | tail -n 1 && ./case.submit | tail -n 1"
-python3 $S/scam_diffs_v3.py PPE.mine.004
+python3 $S/scam_diffs_v4.py PPE.mine.004
 ```
 
 Check after setup: the script compares the case's `atm_in`/`lnd_in` with `PPE.prod.2002`'s; the only
-difference allowed is `write_camiop`. After the run, `scam_diffs_v3.py` must report
+difference allowed is `write_camiop`. After the run, `scam_diffs_v4.py` must report
 `first nonzero difference: never` (TDIFF = QDIFF = 0): the column replays the 3-D run exactly.
-History: tape 1 (`h0a`) daily means of the PPE metrics, tape 2 (`h1i`) every step: T, Q, TDIFF, QDIFF and,
-from v7 on, `Nudge_T`, `Nudge_Q` (what the TOML analysis reads). A 1-day run takes under a minute.
+History: tape 1 (`h0a`) daily means of the PPE metrics; tape 2 (`h1i`) every step: T, Q, TDIFF, QDIFF,
+`Nudge_T`, `Nudge_Q` (what the TOML analysis reads); tape 3 (`h2a`, from v8 on) hourly means of the
+quantities observations measure: precipitation, clouds, water paths, surface and TOA radiation, surface
+fluxes, physics heating and moistening (`PPE_GUIDE.md` §7.6). A 1-day run takes under a minute.
 
 ## 3. Starting later than 2002-01-01
 
@@ -73,7 +100,7 @@ SCAM is exact only from the forcing run's start. For later dates, run a **contro
 restarts are bit-for-bit, tested):
 
 ```
-bash $S/ppe_control_v2.sh PPE.ctl2002 FORCING.nc PPE.prod.2002 2002-01-01 12 4 1 6
+bash $S/ppe_control_v3.sh PPE.ctl2002 FORCING.nc PPE.prod.2002 2002-01-01 12 4 1 6
 ```
 
 (Build the first case, `PPE.ctl2002.004`, through `qcmd`; the others are `--keepexe` clones.) Do not start
@@ -85,7 +112,7 @@ kelvin for ~3 days. Branching TOML members from a control's restarts is not supp
 A member is a `--keepexe` clone of the base that differs only in its namelist:
 
 ```
-bash $S/ppe_noise_v7.sh member PPE.mine.004 PPE.mine.004.m01 0.0 --site 4
+bash $S/ppe_noise_v8.sh member PPE.mine.004 PPE.mine.004.m01 0.0 --site 4
 echo "zmconv_c0_ocn = 0.0045" >> /glade/campaign/cgd/amp/jet/cases/PPE.mine.004.m01/user_nl_cam
 ```
 
@@ -108,7 +135,7 @@ env_file    = "/glade/campaign/cgd/amp/jet/cases/PPE.mine.004/.env_mach_specific
 ppe_root    = "/glade/derecho/scratch/<you>/scam_ppe/<experiment>/<column>"
 
 [analysis]
-tape = "h1i"           # required for ppe_noise_v7 bases: Nudge_T is also on h0a (daily means)
+tape = "h1i"           # required for ppe_noise_v7/v8 bases: Nudge_T is also on h0a and h2a
 ```
 
 Then:
@@ -151,7 +178,7 @@ brackets are what was measured or used; the rest are starting points to revise a
 - Later waves: sample only the region not ruled out by history matching (`PPE_GUIDE.md` §7.8).
 
 **Noise floor.** With every experiment and column, run **4-8 `pertlim` members** [8 at Manus,
-`pertlim` 5e-15 to 3e-14] (step 4) and compute the floor with `noise_floor_v1.py` over the same days as the
+`pertlim` 5e-15 to 3e-14] (step 4) and compute the floor with `noise_floor_v2.py` over the same days as the
 analysis. The noise is regime-dependent (large in convective periods, near zero in suppressed ones) and
 largest at the top of the boundary layer (~890 hPa); a parameter effect counts only where it is clearly
 above the floor for the same days.

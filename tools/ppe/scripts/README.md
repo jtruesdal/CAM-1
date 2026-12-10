@@ -54,6 +54,12 @@ code that produced its results. The md5 sums identify the copies that were run o
 | `ppe_noise_v7.sh` | v6 + `Nudge_T`/`Nudge_Q` every step on tape 2, so a base serves the TOML workflow (`[analysis] tape = "h1i"`) | smoke test, production | `816f9974558d48de3f4fb0a9ec6a8dda` |
 | `ppe_control_v2.sh` | v1 with cases from `ppe_noise_v7.sh` (controls can be TOML bases) | production | `28968eaaf129b804a04a8ca29a3484c3` |
 | `hist_bfb_v1.py` | exact comparison of the CAM history files of two run directories (TOML `m0000` against its base) | smoke test | `bd14e50caeadbc2f81a2a2597e6cf95f` |
+| `ppe_noise_v8.sh` | v7 + paths and account from `PPE_*` environment variables (any user); tape 3 (`h2a`) hourly means of the fields observations measure | production, other users | `0dbc5b54cc273f01a80a3c80d9108a22` |
+| `ppe_control_v3.sh` | v2 using `ppe_noise_v8.sh`; `PPE_CASES` | production | `74311e7dc22c04f1013a20e4a5702d55` |
+| `scam_diffs_v4.py` | v3 with the runs in `PPE_SCRATCH` (default `/glade/derecho/scratch/$USER`) | any user | `6699fc9f0e2a2b959a7dc2230d23fa57` |
+| `noise_floor_v2.py` | v1 with the runs in `PPE_SCRATCH` (default `/glade/derecho/scratch/$USER`) | any user | `b8bd1e53eaf00ef885f69aa991e45c39` |
+| `ppe_access_check_v1.py` | can the current user read every input of a case and write where cases go? | new users | `8e0e4cd055472f83b5499a1ec643707f` |
 
-Paths inside the scripts (`CAMROOT`, `CASES`, scratch, the fast mirror) are Derecho's and the user's; adapt
-them when running elsewhere. Scripts that write output take their output location as an argument.
+Paths inside the scripts (`CAMROOT`, `CASES`, scratch, the fast mirror) are Derecho's and the original
+user's; from `ppe_noise_v8.sh`, `scam_diffs_v4.py` and `noise_floor_v2.py` on they come from `PPE_*`
+environment variables (`PPE_QUICKSTART.md`, step 0, New users). Scripts that write output take their output location as an argument.
