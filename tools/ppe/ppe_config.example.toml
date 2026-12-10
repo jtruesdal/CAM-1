@@ -71,3 +71,7 @@ scale = "log"
 spinup_hours = 24
 # Pressure band (hPa) for the mass-weighted scalar metrics.
 p_range_hpa = [100.0, 1000.0]
+# History tape with Nudge_T/Nudge_Q every step. Needed when they are on more
+# than one tape, e.g. bases from scripts/ppe_noise_v6.sh (h0a: daily means;
+# h1i: every step, once Nudge_T and Nudge_Q are added to fincl2).
+# tape = "h1i"

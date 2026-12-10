@@ -8,6 +8,10 @@ Nudge_T and Nudge_Q, drop a spin-up window, and compute:
   bias_<F>       mass-weighted RMS of mean_<F> over the [p_top, p_bot] band
   tot_<F>        mass-weighted mean of rms_<F> over the same band
 and the ratio of each scalar to m0000's. Units: K/day and g/kg/day.
+[analysis] tape (e.g. "h1i") names the history tape to read. Without it the
+tape is found automatically, and the run stops if Nudge_T is on more than one
+tape (e.g. daily means on h0a and every step on h1i, as in ppe_noise_v6.sh
+bases): mixing them would count a daily mean as one more sample.
 Writes <ppe_root>/ppe_metrics.nc (dims member, lev) with the parameter
 values from members.csv, and prints a summary table.
 
@@ -16,6 +20,7 @@ usage: ppe_analyze.py ppe_config.toml
 import argparse
 import glob
 import sys
+from pathlib import Path
 
 import numpy as np
 import xarray as xr
@@ -26,16 +31,27 @@ FIELDS = {"Nudge_T": 86400.0, "Nudge_Q": 86400.0e3}  # -> K/day, g/kg/day
 UNITS = {"Nudge_T": "K/day", "Nudge_Q": "g/kg/day"}
 
 
-def load_member(d, spinup_h):
-    """Concatenate all history files holding Nudge_T; drop spin-up."""
-    parts = []
+def tape_of(f):
+    """History tape of a CAM history file name, e.g. 'h1i' for X.cam.h1i.<date>.nc."""
+    return Path(f).name.split(".cam.")[-1].split(".")[0]
+
+
+def load_member(d, spinup_h, tape=None):
+    """Concatenate the history files of one tape holding Nudge_T; drop spin-up."""
+    parts = {}
     for f in sorted(glob.glob(f"{d}/*.cam.h*.nc")):
+        if tape and tape_of(f) != tape:
+            continue
         ds = xr.open_dataset(f, decode_times=True)
         if "Nudge_T" in ds:
             keep = list(FIELDS) + ["PS", "hyai", "hybi", "P0"]
-            parts.append(ds[[v for v in keep if v in ds]])
+            parts.setdefault(tape_of(f), []).append(ds[[v for v in keep if v in ds]])
     if not parts:
         return None
+    if len(parts) > 1:
+        sys.exit(f"{d}: Nudge_T is on tapes {', '.join(sorted(parts))}; "
+                 "set [analysis] tape in the config to the one to use")
+    parts = next(iter(parts.values()))
     ds = xr.concat(parts, dim="time", data_vars="minimal")
     ds = ds.sortby("time")
     t = ds["time"].values
@@ -66,6 +82,7 @@ def main():
     an = cfg.get("analysis", {})
     spinup_h = float(an.get("spinup_hours", 24.0))
     p_top, p_bot = an.get("p_range_hpa", [100.0, 1000.0])
+    tape = an.get("tape")
 
     names, members = read_members(root / "members.csv")
     results, done = {}, []
@@ -73,9 +90,10 @@ def main():
         d = root / m
         if not (d / "DONE").exists():
             continue
-        ds = load_member(d, spinup_h)
+        ds = load_member(d, spinup_h, tape)
         if ds is None or ds.sizes.get("time", 0) == 0:
-            print(f"{m}: no Nudge_T samples after {spinup_h} h spin-up")
+            print(f"{m}: no Nudge_T samples after {spinup_h} h spin-up"
+                  + (f" on tape {tape}" if tape else ""))
             continue
         w = layer_weights(ds, p_top, p_bot)
         r = {"lev": ds["lev"].values, "nt": ds.sizes["time"]}
@@ -113,7 +131,7 @@ def main():
     for n in names:
         data[n] = ("member", np.array([v[n] for _, v in done]))
     out = xr.Dataset(data, coords={"member": mem, "lev": lev},
-                     attrs={"spinup_hours": spinup_h,
+                     attrs={"spinup_hours": spinup_h, "tape": tape or "auto",
                             "p_range_hpa": [p_top, p_bot],
                             "samples_per_member": max(nts)})
     path = root / "ppe_metrics.nc"
